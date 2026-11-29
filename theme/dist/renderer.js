@@ -6,14 +6,93 @@ const AGY_THEMES = {};
 const THEME_STORE = 'agy-theme-mode:v1';
 const DIAL_SOUND_STORE = 'agy-dial-sound:v1';
 const MUSE_COLLAPSED_STORE = 'agy-hakimi-collapsed:v1';
-const KIT_VERSION = '2.0.0';
+const KIT_VERSION = '2.0.1';
 const KIT_REPO = 'yuhaojie217/antigravity-community-kit';
 const KIT_PREFS_STORE = 'agy-kit-prefs:v1';
 const KIT_UPDATE_STORE = 'agy-kit-update-cache:v1';
 
+const DISK_SAVED_INIT = (typeof AGY_SAVED_PREFS === 'object' && AGY_SAVED_PREFS) ? AGY_SAVED_PREFS : null;
+let diskHydrated = !!(DISK_SAVED_INIT && Object.keys(DISK_SAVED_INIT).length > 0);
+let userMutatedTheme = false;
+let userMutatedPrefs = false;
+let userMutatedCollapsed = false;
+let pendingDiskPatch = null;
+
+function flushPendingDiskPatch(port) {
+  const pt = typeof normalizeTelemetryPort === 'function' ? normalizeTelemetryPort(port || window.__agyTelemetryPort) : Number(port || window.__agyTelemetryPort || 0);
+  if (!pt || !pendingDiskPatch) return;
+  const payload = pendingDiskPatch;
+  pendingDiskPatch = null;
+  try {
+    fetch('http://127.0.0.1:' + pt + '/api/kit-prefs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).catch(() => {});
+  } catch (_) {}
+}
+
+function persistKitStateToDisk(patch) {
+  if (!patch || typeof patch !== 'object') return;
+  if (!pendingDiskPatch) pendingDiskPatch = {};
+  if (typeof patch.theme === 'string') pendingDiskPatch.theme = patch.theme;
+  if (patch.prefs && typeof patch.prefs === 'object') {
+    pendingDiskPatch.prefs = Object.assign({}, pendingDiskPatch.prefs || {}, patch.prefs);
+  }
+  if (typeof patch.museCollapsed === 'boolean') pendingDiskPatch.museCollapsed = patch.museCollapsed;
+  flushPendingDiskPatch();
+}
+
+async function hydrateKitStateFromDisk(port) {
+  const pt = typeof normalizeTelemetryPort === 'function' ? normalizeTelemetryPort(port || window.__agyTelemetryPort) : Number(port || window.__agyTelemetryPort || 0);
+  if (!pt || diskHydrated) return;
+  try {
+    const res = await fetch('http://127.0.0.1:' + pt + '/api/kit-prefs', { cache: 'no-store' });
+    if (!res.ok) return;
+    const json = await res.json();
+    const d = json && json.data;
+    diskHydrated = true;
+    if (!d || typeof d !== 'object') return;
+
+    if (!userMutatedPrefs && d.prefs && typeof d.prefs === 'object') {
+      const merged = Object.assign({}, kitPrefs);
+      let changed = false;
+      Object.keys(KIT_PREFS_DEFAULTS).forEach((k) => {
+        if (typeof d.prefs[k] === typeof KIT_PREFS_DEFAULTS[k] && merged[k] !== d.prefs[k]) {
+          merged[k] = d.prefs[k];
+          changed = true;
+        }
+      });
+      if (changed) {
+        kitPrefs = merged;
+        try {
+          localStorage.setItem(KIT_PREFS_STORE, JSON.stringify(kitPrefs));
+          localStorage.setItem(DIAL_SOUND_STORE, kitPrefs.dialSound ? '1' : '0');
+        } catch (_) {}
+        applyKitPrefs();
+      }
+    }
+    if (!userMutatedTheme && typeof d.theme === 'string' && VALID_THEME_IDS.has(d.theme)) {
+      if (window.__agyCurrentTheme !== d.theme) {
+        applyThemeMode(d.theme, false);
+      }
+    }
+    if (!userMutatedCollapsed && typeof d.museCollapsed === 'boolean') {
+      try { localStorage.setItem(MUSE_COLLAPSED_STORE, d.museCollapsed ? '1' : '0'); } catch (_) {}
+      const st = document.getElementById('hakimi-muse-stage');
+      if (st) {
+        st.classList.toggle('collapsed', d.museCollapsed);
+        lastMuseLayoutKey = '';
+        if (typeof layoutMuseStage === 'function') layoutMuseStage();
+      }
+    }
+    if (typeof syncControlCenterUI === 'function') syncControlCenterUI();
+  } catch (_) {}
+}
+
 const KIT_PREFS_DEFAULTS = {
   scope: 'full',          // 'full' | 'minimal'
-  museMode: 'static',     // 'off' | 'static' (7-frame 4-outfit) | 'dynamic' (24-frame high-fps original Hakimi)
+  museMode: 'static',     // 'off' | 'static' (7-frame 4-outfit) | 'dynamic' (native high-fps Animated WebP)
   i18n: true,             // UI Chinese localization
   modelPicker: true,      // Codex categorized model picker
   fileCtx: true,          // Right-click local file actions
@@ -27,18 +106,21 @@ function readKitPrefs() {
   const out = Object.assign({}, KIT_PREFS_DEFAULTS);
   try {
     const raw = localStorage.getItem(KIT_PREFS_STORE);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') {
-        Object.keys(KIT_PREFS_DEFAULTS).forEach((k) => {
-          if (typeof parsed[k] === typeof KIT_PREFS_DEFAULTS[k]) {
-            out[k] = parsed[k];
-          }
-        });
-      }
+    const localParsed = raw ? JSON.parse(raw) : null;
+    const diskParsed = (DISK_SAVED_INIT && DISK_SAVED_INIT.prefs && typeof DISK_SAVED_INIT.prefs === 'object')
+      ? DISK_SAVED_INIT.prefs
+      : null;
+    // Current-origin localStorage wins within an active session; disk init restores seamlessly across cold-restart random ports
+    const src = localParsed || diskParsed;
+    if (src && typeof src === 'object') {
+      Object.keys(KIT_PREFS_DEFAULTS).forEach((k) => {
+        if (typeof src[k] === typeof KIT_PREFS_DEFAULTS[k]) {
+          out[k] = src[k];
+        }
+      });
     }
     const oldSound = localStorage.getItem(DIAL_SOUND_STORE);
-    if (oldSound === '0' && !raw) out.dialSound = false;
+    if (oldSound === '0' && !src) out.dialSound = false;
   } catch (_) {}
   return out;
 }
@@ -116,11 +198,13 @@ async function checkKitUpdate(force) {
 }
 
 function saveKitPrefs(patch) {
+  userMutatedPrefs = true;
   kitPrefs = Object.assign({}, kitPrefs, patch || {});
   try {
     localStorage.setItem(KIT_PREFS_STORE, JSON.stringify(kitPrefs));
     localStorage.setItem(DIAL_SOUND_STORE, kitPrefs.dialSound ? '1' : '0');
   } catch (_) {}
+  persistKitStateToDisk({ prefs: kitPrefs });
   applyKitPrefs();
   return kitPrefs;
 }
@@ -188,7 +272,11 @@ const OUTFIT_INFLIGHT = Object.create(null);
 function readThemeMode() {
   try {
     const v = localStorage.getItem(THEME_STORE);
-    return VALID_THEME_IDS.has(v) ? v : 'google';
+    if (VALID_THEME_IDS.has(v)) return v;
+    if (DISK_SAVED_INIT && typeof DISK_SAVED_INIT.theme === 'string' && VALID_THEME_IDS.has(DISK_SAVED_INIT.theme)) {
+      return DISK_SAVED_INIT.theme;
+    }
+    return 'google';
   } catch (_) {
     return 'google';
   }
@@ -284,7 +372,7 @@ function preloadOutfitForTheme(theme) {
   }
 }
 
-function applyThemeMode(mode) {
+function applyThemeMode(mode, persistDisk) {
   const normalized = VALID_THEME_IDS.has(mode) ? mode : 'google';
   syncDarkAttr();
   // Zero-jank O(1) switch: all 6+1 themes live in dist/theme.css; only toggle 1 attribute!
@@ -296,6 +384,10 @@ function applyThemeMode(mode) {
 
   try { localStorage.setItem(THEME_STORE, normalized); } catch (_) {}
   window.__agyCurrentTheme = normalized;
+  if (persistDisk !== false) {
+    userMutatedTheme = true;
+    persistKitStateToDisk({ theme: normalized });
+  }
 
   const btn = document.getElementById('agy-inline-theme-btn');
   if (btn) {
@@ -446,7 +538,7 @@ const CUSTOM_UI_CSS = `
 /* --- Muse-Style Top-Center Desk Companion --- */
 #hakimi-muse-stage {
   position: fixed;
-  z-index: 8;
+  z-index: 2;
   pointer-events: none;
   display: flex;
   align-items: flex-end;
@@ -2151,12 +2243,31 @@ function ensureChatScrollPadding(composer) {
   }
 }
 
+function hasBlockingModalOpen() {
+  const cc = document.getElementById('agy-cc-backdrop');
+  if (cc && cc.classList.contains('open')) return true;
+  const dialogs = document.querySelectorAll('[role="dialog"], [aria-modal="true"], [data-radix-dialog-content]');
+  for (let i = 0; i < dialogs.length; i++) {
+    const d = dialogs[i];
+    if (!d || d.id === 'agy-cc-modal' || d.closest('#agy-cc-backdrop, #hakimi-muse-stage')) continue;
+    const r = d.getBoundingClientRect();
+    if (r.width >= 160 && r.height >= 120) {
+      const cs = window.getComputedStyle(d);
+      if (cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0') {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 function layoutMuseStage() {
   if (!stageEl) return;
-  if (kitPrefs.museMode === 'off') {
+  if (kitPrefs.museMode === 'off' || hasBlockingModalOpen()) {
     if (lastMuseLayoutKey !== 'hidden') {
       lastMuseLayoutKey = 'hidden';
       stageEl.style.display = 'none';
+      if (sayEl) sayEl.style.display = 'none';
     }
     return;
   }
@@ -2242,7 +2353,10 @@ function mountMuseHakimi() {
   stageEl.id = 'hakimi-muse-stage';
   stageEl.className = 'notranslate';
   try {
-    if (localStorage.getItem(MUSE_COLLAPSED_STORE) === '1') {
+    const savedCol = (DISK_SAVED_INIT && typeof DISK_SAVED_INIT.museCollapsed === 'boolean')
+      ? DISK_SAVED_INIT.museCollapsed
+      : (localStorage.getItem(MUSE_COLLAPSED_STORE) === '1');
+    if (savedCol) {
       stageEl.classList.add('collapsed');
     }
   } catch (_) {}
@@ -2274,7 +2388,9 @@ function mountMuseHakimi() {
   mini.addEventListener('click', (e) => {
     e.stopPropagation();
     stageEl.classList.remove('collapsed');
+    userMutatedCollapsed = true;
     try { localStorage.setItem(MUSE_COLLAPSED_STORE, '0'); } catch (_) {}
+    persistKitStateToDisk({ museCollapsed: false });
     layoutMuseStage();
   });
 
@@ -2301,7 +2417,9 @@ function mountMuseHakimi() {
     e.preventDefault();
     e.stopPropagation();
     stageEl.classList.add('collapsed');
+    userMutatedCollapsed = true;
     try { localStorage.setItem(MUSE_COLLAPSED_STORE, '1'); } catch (_) {}
+    persistKitStateToDisk({ museCollapsed: true });
     layoutMuseStage();
   });
 
@@ -2727,6 +2845,8 @@ window.__agySetTelemetryPort = function(nextPort) {
   if (changed || !window.__agyTelemetryES) {
     connectTelemetryStream();
   }
+  flushPendingDiskPatch(valid);
+  void hydrateKitStateFromDisk(valid);
   preloadOutfitForTheme(window.__agyCurrentTheme || readThemeMode());
   const drawer = document.getElementById('agy-pulse-drawer');
   const frame = document.getElementById('agy-pulse-iframe');
@@ -3352,7 +3472,7 @@ function mountCodexRingAndTopTheme() {
     if (btn.parentElement !== titleMenuBar) {
       titleMenuBar.appendChild(btn);
     }
-    applyThemeMode(readThemeMode());
+    applyThemeMode(window.__agyCurrentTheme || readThemeMode(), false);
     syncUpdateBadgeUI();
   }
 
@@ -4985,8 +5105,12 @@ window.__AGY_I18N__ = {
   translate: translateText,
 };
 
-applyThemeMode(readThemeMode());
+applyThemeMode(readThemeMode(), false);
 applyKitPrefs();
+if (window.__agyTelemetryPort) {
+  flushPendingDiskPatch(window.__agyTelemetryPort);
+  void hydrateKitStateFromDisk(window.__agyTelemetryPort);
+}
 window.setTimeout(() => { lastTitleBarKey = ''; syncTitleBarOverlay(readThemeMode()); }, 800);
 window.setTimeout(() => { void checkKitUpdate(false); }, 3200);
 scan(document.body);

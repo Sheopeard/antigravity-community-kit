@@ -9,7 +9,9 @@ import { buildFullTelemetryPayload, saveSettings } from "./telemetry.mjs";
 const SELF_DIR = dirname(fileURLToPath(import.meta.url));
 const UI_HTML_PATH = join(SELF_DIR, "ui.html");
 const BRAIN_DIR = join(homedir(), ".gemini", "antigravity", "brain");
-const OUTFITS_DIR = join(homedir(), ".gemini", "antigravity", "custom_theme", "app", "outfits");
+const APP_ASSET_DIR = join(homedir(), ".gemini", "antigravity", "custom_theme", "app");
+const OUTFITS_DIR = join(APP_ASSET_DIR, "outfits");
+const KIT_PREFS_PATH = join(APP_ASSET_DIR, "kit_prefs.json");
 const PORT = Number(process.env.ANTIGRAVITY_SIDECAR_WEB_PORT || 0);
 const LOCAL_PORT_FILE = join(SELF_DIR, "port.txt");
 
@@ -235,6 +237,43 @@ async function handleRequest(req, res) {
     const result = await runOsFileAction(action, targetPath);
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
     res.end(JSON.stringify({ ...result, name: targetPath ? basename(targetPath) : "", isDirectory }));
+    return;
+  }
+
+  if (url.pathname === "/api/kit-prefs" && req.method === "GET") {
+    let data = {};
+    try {
+      if (existsSync(KIT_PREFS_PATH)) {
+        const parsed = JSON.parse(readFileSync(KIT_PREFS_PATH, "utf8"));
+        if (parsed && typeof parsed === "object") data = parsed;
+      }
+    } catch {}
+    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+    res.end(JSON.stringify({ ok: true, data }));
+    return;
+  }
+
+  if (url.pathname === "/api/kit-prefs" && req.method === "POST") {
+    const body = await readJsonBody(req);
+    let cur = {};
+    try {
+      if (existsSync(KIT_PREFS_PATH)) {
+        const parsed = JSON.parse(readFileSync(KIT_PREFS_PATH, "utf8"));
+        if (parsed && typeof parsed === "object") cur = parsed;
+      }
+    } catch {}
+    const next = { ...cur };
+    if (typeof body.theme === "string" && body.theme) next.theme = body.theme;
+    if (body.prefs && typeof body.prefs === "object") {
+      next.prefs = { ...(cur.prefs && typeof cur.prefs === "object" ? cur.prefs : {}), ...body.prefs };
+    }
+    if (typeof body.museCollapsed === "boolean") next.museCollapsed = body.museCollapsed;
+    next.updatedAt = Date.now();
+    try {
+      writeFileSync(KIT_PREFS_PATH, JSON.stringify(next, null, 2) + "\n", "utf8");
+    } catch {}
+    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+    res.end(JSON.stringify({ ok: true, data: next }));
     return;
   }
 

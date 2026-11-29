@@ -192,9 +192,17 @@ exports.attach = function attach(wc) {
     let css = null;
     let js = null;
     let phrases = null;
+    let savedPrefs = {};
     let loadedAt = 0;
 
     function loadAssets() {
+        const rawSaved = readAsset('kit_prefs.json');
+        try {
+            const p = rawSaved ? JSON.parse(rawSaved) : {};
+            savedPrefs = (p && typeof p === 'object') ? p : {};
+        } catch (_) {
+            savedPrefs = {};
+        }
         if (css !== null && Date.now() - loadedAt < 3000) return true;
         css = readAsset('theme.css');
         js = readAsset('renderer.js');
@@ -229,6 +237,7 @@ exports.attach = function attach(wc) {
                 `(() => {
                     const AGY_PHRASES = ${JSON.stringify(phrases)};
                     const AGY_TELEMETRY_PORT = ${JSON.stringify(port)};
+                    const AGY_SAVED_PREFS = ${JSON.stringify(savedPrefs)};
                     ${js}
                 })()`,
                 true
