@@ -5,12 +5,19 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows-0078D4.svg)](#快速开始windows)
 [![Zero External Dependencies](https://img.shields.io/badge/Runtime%20Deps-Zero-16a34a.svg)](#目录结构)
-[![Release](https://img.shields.io/badge/Release-v2.0.1-1a73e8.svg)](https://github.com/yuhaojie217/antigravity-community-kit/releases)
+[![Release](https://img.shields.io/badge/Release-v2.1.0-1a73e8.svg)](https://github.com/yuhaojie217/antigravity-community-kit/releases)
 [![GitHub Downloads](https://img.shields.io/github/downloads/yuhaojie217/antigravity-community-kit/total?label=Downloads&color=16a34a)](https://github.com/yuhaojie217/antigravity-community-kit/releases)
 
 > 💬 **社区交流与反馈 QQ 群**：**`1137980225`**（平时 GitHub Issue / 评论区反馈可能回复不够及时，欢迎进群一起聊哈基米日常用法、提交主题包反馈与脑洞建议！）
 
 ---
+
+## v2.1.0 更新要点
+
+- **更新按钮清晰可见**：修复控制中心检测到新版本时「前往下载」主按钮文字过淡的问题（亮/暗双模高对比度）；
+- **暗色全色系克制分界线**：深色模式下为 6 套主题统一补齐左侧边栏与顶部菜单栏低饱和 `1px` 层次分界线；
+- **零 403 稳定检查更新**：更新检查改走仓库 `version.json` 三级降级（`raw.githubusercontent.com` → `cdn.jsdelivr.net` → `api.github.com`），根治共享代理 IP 触发 GitHub API 403 限流；
+- **配额看板自动适配内置 Node**：`install.py` 部署 `gemini-pulse` 时自动检测系统 Node 是否支持 `node:sqlite`，旧版自动切换为 Antigravity 内置 `%APPDATA%\Antigravity\bin\agy-node.cmd` 并保留运行中的 `port.txt`，解决更新后卡 `待就绪 (--%)`。
 
 ## v2.0.0 正式版核心亮点
 

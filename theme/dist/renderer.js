@@ -6,7 +6,7 @@ const AGY_THEMES = {};
 const THEME_STORE = 'agy-theme-mode:v1';
 const DIAL_SOUND_STORE = 'agy-dial-sound:v1';
 const MUSE_COLLAPSED_STORE = 'agy-hakimi-collapsed:v1';
-const KIT_VERSION = '2.0.1';
+const KIT_VERSION = '2.1.0';
 const KIT_REPO = 'yuhaojie217/antigravity-community-kit';
 const KIT_PREFS_STORE = 'agy-kit-prefs:v1';
 const KIT_UPDATE_STORE = 'agy-kit-update-cache:v1';
@@ -165,34 +165,60 @@ async function checkKitUpdate(force) {
     syncUpdateBadgeUI();
     return kitUpdateInfo;
   }
-  try {
-    const res = await fetch('https://api.github.com/repos/' + KIT_REPO + '/releases/latest', {
-      headers: { Accept: 'application/vnd.github+json' },
-    });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
-    const tag = String(data.tag_name || '').trim();
-    if (tag) {
-      kitUpdateInfo = {
-        checkedAt: now,
-        latestTag: tag,
-        title: String(data.name || tag),
-        url: String(data.html_url || ('https://github.com/' + KIT_REPO + '/releases')),
-        notes: String(data.body || '').slice(0, 600),
-      };
-      try { localStorage.setItem(KIT_UPDATE_STORE, JSON.stringify(kitUpdateInfo)); } catch (_) {}
-      syncUpdateBadgeUI();
-      if (typeof renderControlCenterUpdateTab === 'function') renderControlCenterUpdateTab();
-      return kitUpdateInfo;
-    }
-  } catch (err) {
-    if (force) {
-      kitUpdateInfo = Object.assign({}, kitUpdateInfo || {}, {
-        checkedAt: now,
-        lastError: String(err && err.message || '网络请求失败'),
+  const bust = '?t=' + Math.floor(now / 60000);
+  const sources = [
+    {
+      kind: 'static',
+      url: 'https://raw.githubusercontent.com/' + KIT_REPO + '/main/version.json' + bust,
+    },
+    {
+      kind: 'static',
+      url: 'https://cdn.jsdelivr.net/gh/' + KIT_REPO + '@main/version.json' + bust,
+    },
+    {
+      kind: 'api',
+      url: 'https://api.github.com/repos/' + KIT_REPO + '/releases/latest',
+    },
+  ];
+  let lastErr = '';
+  for (let i = 0; i < sources.length; i++) {
+    const src = sources[i];
+    try {
+      const res = await fetch(src.url, {
+        cache: 'no-store',
+        headers: src.kind === 'api' ? { Accept: 'application/vnd.github+json' } : undefined,
       });
-      if (typeof renderControlCenterUpdateTab === 'function') renderControlCenterUpdateTab();
+      if (!res.ok) {
+        lastErr = res.status === 403 ? '当前节点触发 GitHub 匿名限流 (403)' : ('HTTP ' + res.status);
+        continue;
+      }
+      const data = await res.json();
+      const tag = String(data.tag || data.tag_name || data.version || '').trim();
+      if (tag) {
+        const normalizedTag = /^v/i.test(tag) ? tag : ('v' + tag);
+        kitUpdateInfo = {
+          checkedAt: now,
+          latestTag: normalizedTag,
+          title: String(data.title || data.name || normalizedTag),
+          url: String(data.url || data.html_url || ('https://github.com/' + KIT_REPO + '/releases')),
+          notes: String(data.notes || data.body || '').slice(0, 600),
+          lastError: '',
+        };
+        try { localStorage.setItem(KIT_UPDATE_STORE, JSON.stringify(kitUpdateInfo)); } catch (_) {}
+        syncUpdateBadgeUI();
+        if (typeof renderControlCenterUpdateTab === 'function') renderControlCenterUpdateTab();
+        return kitUpdateInfo;
+      }
+    } catch (err) {
+      lastErr = String((err && err.message) || '网络请求失败');
     }
+  }
+  if (force) {
+    kitUpdateInfo = Object.assign({}, kitUpdateInfo || {}, {
+      checkedAt: now,
+      lastError: lastErr || '网络请求失败，可直接点击下方打开仓库查看新版',
+    });
+    if (typeof renderControlCenterUpdateTab === 'function') renderControlCenterUpdateTab();
   }
   return kitUpdateInfo;
 }
@@ -1470,9 +1496,15 @@ html[data-agy-dark="1"] .agy-cc-seg button.active {
 }
 .agy-cc-btn:hover { background: rgba(128, 128, 128, 0.16); }
 .agy-cc-btn.primary {
-  background: var(--gs-accent, #007aff);
-  border-color: transparent;
-  color: #ffffff;
+  background: var(--gs-accent, #007aff) !important;
+  border-color: transparent !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+body.theme-dark .agy-cc-btn.primary,
+html.dark .agy-cc-btn.primary,
+html[data-agy-dark="1"] .agy-cc-btn.primary {
+  color: #0b1018 !important;
 }
 .agy-cc-btn.primary:hover { opacity: 0.92; }
 .agy-cc-notes {

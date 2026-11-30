@@ -495,11 +495,25 @@ html:not([data-agy-theme="off"]) ::-webkit-scrollbar-thumb:hover {
   background-clip: content-box;
 }
 
-/* Sidebar Hierarchy (applies cleanly to all 6 skins + off minimal) */
+/* Sidebar & Topbar Hierarchy (applies cleanly to all 6 skins + off minimal) */
 div[role="navigation"].bg-sidebar,
 div[role="navigation"][aria-label="Sidebar"] {
   background: var(--gs-side) !important;
   border-right: 1px solid var(--gs-side-border) !important;
+}
+html[data-agy-dark="1"] div[role="navigation"].bg-sidebar,
+html[data-agy-dark="1"] div[role="navigation"][aria-label="Sidebar"],
+body.theme-dark div[role="navigation"].bg-sidebar,
+body.theme-dark div[role="navigation"][aria-label="Sidebar"] {
+  border-right: 1px solid rgba(255, 255, 255, 0.11) !important;
+}
+html[data-agy-dark="1"] [data-testid="title-menu-bar"],
+body.theme-dark [data-testid="title-menu-bar"] {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09) !important;
+}
+html[data-agy-dark="1"] main,
+body.theme-dark main {
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.05) !important;
 }
 div[role="navigation"] .bg-sidebar {
   background: var(--gs-side) !important;
@@ -688,8 +702,8 @@ html:not([data-agy-theme="off"]) [data-quotable="true"] .markdown-body,
 html:not([data-agy-theme="off"]) [data-testid="planner-response-text"] {
   color: var(--gs-ink) !important;
 }
-html:not([data-agy-theme="off"]) a[href^="http"] { color: var(--gs-accent) !important; }
-html:not([data-agy-theme="off"]) a[href^="http"]:hover { color: var(--gs-accent-hover) !important; }
+html:not([data-agy-theme="off"]) a[href^="http"]:not(.agy-cc-btn) { color: var(--gs-accent) !important; }
+html:not([data-agy-theme="off"]) a[href^="http"]:not(.agy-cc-btn):hover { color: var(--gs-accent-hover) !important; }
 
 /* Popovers, Menus, Tooltips & Settings Dialog (Opaque in both light & dark modes) */
 html:not([data-agy-theme="off"]) [data-radix-popper-content-wrapper],
@@ -810,8 +824,8 @@ div.agy-hover-actions,
 }
 #hakimi-dock { display: none !important; }
 .agy-muse-scroll-pad {
-  padding-bottom: 78px !important;
-  scroll-padding-bottom: 86px !important;
+  padding-bottom: 104px !important;
+  scroll-padding-bottom: 112px !important;
 }
 @media (prefers-reduced-motion: reduce) {
   #hakimi-muse-stage *, #hakimi-say, #agy-theme-dial-pop * { animation: none !important; transition: none !important; }

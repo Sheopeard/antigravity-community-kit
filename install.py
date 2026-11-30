@@ -28,14 +28,67 @@ PLUGINS_DIR = HOME / ".gemini" / "config" / "plugins"
 CONFIG_JSON = HOME / ".gemini" / "config" / "config.json"
 
 
-def copy_tree_clean(src: pathlib.Path, dst: pathlib.Path, dry_run: bool):
+def copy_tree_clean(src: pathlib.Path, dst: pathlib.Path, dry_run: bool, preserve_rel_files=()):
     if dry_run:
         print(f"[dry-run] copy dir  {src} -> {dst}")
         return
+    preserved = {}
+    for rel in preserve_rel_files:
+        fp = dst / rel
+        if fp.exists():
+            try:
+                preserved[rel] = fp.read_bytes()
+            except Exception:
+                pass
     if dst.exists():
         shutil.rmtree(dst)
     shutil.copytree(src, dst)
+    for rel, data in preserved.items():
+        fp = dst / rel
+        fp.parent.mkdir(parents=True, exist_ok=True)
+        fp.write_bytes(data)
     print(f"[ok] deployed {dst}")
+
+
+def resolve_pulse_node_command() -> str:
+    """Return 'node' if system Node >= 22.5 (supports node:sqlite); otherwise fall back to Antigravity's bundled agy-node.cmd."""
+    try:
+        r = subprocess.run(
+            ["node", "-e", "import('node:sqlite').then(()=>process.exit(0)).catch(()=>process.exit(1))"],
+            capture_output=True,
+            timeout=5,
+        )
+        if r.returncode == 0:
+            return "node"
+    except Exception:
+        pass
+    candidates = [
+        pathlib.Path(os.environ.get("APPDATA", "")) / "Antigravity" / "bin" / "agy-node.cmd",
+        HOME / "AppData" / "Roaming" / "Antigravity" / "bin" / "agy-node.cmd",
+    ]
+    for c in candidates:
+        if c.exists():
+            return str(c)
+    return "node"
+
+
+def patch_pulse_sidecar_command(plugin_dir: pathlib.Path, dry_run: bool):
+    sidecar_json = plugin_dir / "sidecars" / "pulse" / "sidecar.json"
+    if not sidecar_json.exists():
+        return
+    cmd = resolve_pulse_node_command()
+    if cmd == "node":
+        return
+    if dry_run:
+        print(f"[dry-run] set gemini-pulse sidecar command -> {cmd}")
+        return
+    try:
+        data = json.loads(sidecar_json.read_text(encoding="utf-8"))
+        data["command"] = cmd
+        sidecar_json.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"[ok] system Node lacks node:sqlite; auto-configured gemini-pulse -> {cmd}")
+    except Exception as exc:
+        print(f"[warn] could not patch sidecar.json command: {exc}")
 
 
 def enable_plugins_in_config(plugin_names, dry_run: bool):
@@ -100,7 +153,10 @@ def main():
     for pname in ("gemini-pulse", "theme-canvas"):
         psrc = KIT_ROOT / "plugins" / pname
         if psrc.exists():
-            copy_tree_clean(psrc, PLUGINS_DIR / pname, args.dry_run)
+            preserve = ("sidecars/pulse/port.txt",) if pname == "gemini-pulse" else ()
+            copy_tree_clean(psrc, PLUGINS_DIR / pname, args.dry_run, preserve_rel_files=preserve)
+            if pname == "gemini-pulse":
+                patch_pulse_sidecar_command(PLUGINS_DIR / pname, args.dry_run)
             installed_plugins.append(pname)
     if installed_plugins:
         enable_plugins_in_config(installed_plugins, args.dry_run)
