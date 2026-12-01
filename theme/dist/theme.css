@@ -846,8 +846,25 @@ html[data-agy-scope="minimal"] div[role="navigation"] .bg-sidebar {
 html[data-agy-motion="off"] *,
 html[data-agy-motion="off"] *::before,
 html[data-agy-motion="off"] *::after {
-  transition-duration: 0.001ms !important;
-  animation-duration: 0.001ms !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+/* Only disable animations on kit UI & composer glow; never compress host animation-duration to 0.001ms
+   because host widgets (e.g. Marketplace Featured carousel) advance slides on animationend. */
+html[data-agy-motion="off"] .surface-composer,
+html[data-agy-motion="off"] .surface-composer::before,
+html[data-agy-motion="off"] .surface-composer::after,
+html[data-agy-motion="off"] #agy-cc-backdrop,
+html[data-agy-motion="off"] #agy-cc-backdrop *,
+html[data-agy-motion="off"] #hakimi-muse-stage,
+html[data-agy-motion="off"] #hakimi-muse-stage *,
+html[data-agy-motion="off"] #hakimi-say,
+html[data-agy-motion="off"] #agy-codex-ctx-popover,
+html[data-agy-motion="off"] #agy-pulse-drawer,
+html[data-agy-motion="off"] #agy-pulse-drawer *,
+html[data-agy-motion="off"] #agy-model-picker,
+html[data-agy-motion="off"] #agy-model-picker * {
+  animation: none !important;
 }
 
 /* 0-frame native model menu stealth in user-origin stylesheet */

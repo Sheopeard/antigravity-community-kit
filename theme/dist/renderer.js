@@ -6,7 +6,7 @@ const AGY_THEMES = {};
 const THEME_STORE = 'agy-theme-mode:v1';
 const DIAL_SOUND_STORE = 'agy-dial-sound:v1';
 const MUSE_COLLAPSED_STORE = 'agy-hakimi-collapsed:v1';
-const KIT_VERSION = '2.1.1';
+const KIT_VERSION = '2.1.2';
 const KIT_REPO = 'yuhaojie217/antigravity-community-kit';
 const KIT_PREFS_STORE = 'agy-kit-prefs:v1';
 const KIT_UPDATE_STORE = 'agy-kit-update-cache:v1';
@@ -1492,6 +1492,8 @@ html[data-agy-dark="1"] .agy-cc-seg button.active {
   color: inherit;
   font-size: 11.5px;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
 }
 .agy-cc-btn:hover { background: rgba(128, 128, 128, 0.16); }
@@ -2955,6 +2957,8 @@ function buildDialSvgMarkup() {
 function closeThemeDial() {
   const bd = document.getElementById('agy-cc-backdrop');
   if (bd) bd.classList.remove('open');
+  if (typeof scheduleMuseRelayout === 'function') scheduleMuseRelayout();
+  else if (typeof layoutMuseStage === 'function') layoutMuseStage();
 }
 
 function renderControlCenterUpdateTab() {
@@ -5052,6 +5056,7 @@ function ensureObserver() {
     else if (composer) enhanceModelTriggerButton(composer);
     if (composer) {
       if (composer !== observedComposerEl) bindComposerResizeObserver(composer);
+      else if (lastMuseLayoutKey === 'hidden' || hasBlockingModalOpen()) layoutMuseStage();
     } else {
       observedComposerEl = null;
       layoutMuseStage();

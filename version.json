@@ -1,7 +1,7 @@
 {
-  "version": "2.1.1",
-  "tag": "v2.1.1",
-  "title": "v2.1.1 热修：Windows 中文用户目录 Node 绝对路径适配 + 热更新防删空",
-  "url": "https://github.com/yuhaojie217/antigravity-community-kit/releases/tag/v2.1.1",
-  "notes": "1. install.py 强制将 gemini-pulse 的 sidecar command 写入 Node 绝对路径（优先系统 Node 22.5+/24，回退内置 agy-node.cmd），绕过 Windows 中文用户目录下宿主裸 node 包装器报错\n2. install.py 的 copy_tree_clean() 改为无损原地覆盖 + 温和清理孤立文件，彻底避免 Antigravity 未关闭时覆盖更新因目录占用把插件删成空壳"
+  "version": "2.1.2",
+  "tag": "v2.1.2",
+  "title": "v2.1.2 修复：小人关弹窗自动唤回 · 禁动画不再鬼畜轮播 · 按钮防折行",
+  "url": "https://github.com/yuhaojie217/antigravity-community-kit/releases/tag/v2.1.2",
+  "notes": "1. 修复打开控制中心换主题或打开原生弹窗后，关闭弹窗时小人未自动唤回的问题\n2. 修复关闭「界面轻量过渡动画」时误压宿主 animation-duration 导致插件市场 Featured 轮播鬼畜狂切的问题\n3. 修复控制中心「应用省电」按钮被挤压折行的问题"
 }
