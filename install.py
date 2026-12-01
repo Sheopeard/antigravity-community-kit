@@ -29,64 +29,111 @@ CONFIG_JSON = HOME / ".gemini" / "config" / "config.json"
 
 
 def copy_tree_clean(src: pathlib.Path, dst: pathlib.Path, dry_run: bool, preserve_rel_files=()):
+    """In-place overlay copy with safe orphan pruning (Windows cwd-lock safe)."""
     if dry_run:
-        print(f"[dry-run] copy dir  {src} -> {dst}")
+        print(f"[dry-run] sync dir  {src} -> {dst}")
         return
-    preserved = {}
-    for rel in preserve_rel_files:
-        fp = dst / rel
-        if fp.exists():
+    preserve_set = {pathlib.PurePosixPath(p.replace("\\", "/")).as_posix().lower() for p in preserve_rel_files}
+    expected_files = set()
+    expected_dirs = {"."}
+    dst.mkdir(parents=True, exist_ok=True)
+
+    # 1. Copy/overwrite all files from src without wiping dst first
+    for root, dirs, files in os.walk(src):
+        rel_root = pathlib.Path(root).relative_to(src)
+        rel_posix = "." if str(rel_root) == "." else rel_root.as_posix()
+        expected_dirs.add(rel_posix.lower())
+        target_dir = dst / rel_root
+        target_dir.mkdir(parents=True, exist_ok=True)
+        for d in dirs:
+            d_rel = (rel_root / d).as_posix().lower()
+            expected_dirs.add(d_rel)
+        for fname in files:
+            rel_file = (rel_root / fname).as_posix()
+            rel_key = rel_file.lower()
+            expected_files.add(rel_key)
+            src_fp = pathlib.Path(root) / fname
+            dst_fp = target_dir / fname
+            if rel_key in preserve_set and dst_fp.exists():
+                continue
             try:
-                preserved[rel] = fp.read_bytes()
-            except Exception:
-                pass
-    if dst.exists():
-        shutil.rmtree(dst)
-    shutil.copytree(src, dst)
-    for rel, data in preserved.items():
-        fp = dst / rel
-        fp.parent.mkdir(parents=True, exist_ok=True)
-        fp.write_bytes(data)
+                shutil.copy2(src_fp, dst_fp)
+            except PermissionError as exc:
+                print(f"[warn] locked file skipped (close Antigravity and re-run if needed): {dst_fp} ({exc})")
+
+    # 2. Gently prune orphan files/dirs not in src and not preserved (never fail on locked cwd)
+    for root, dirs, files in os.walk(dst, topdown=False):
+        rel_root = pathlib.Path(root).relative_to(dst)
+        for fname in files:
+            rel_key = (rel_root / fname).as_posix().lower()
+            if rel_key not in expected_files and rel_key not in preserve_set:
+                try:
+                    (pathlib.Path(root) / fname).unlink()
+                except OSError:
+                    pass
+        for d in dirs:
+            d_path = pathlib.Path(root) / d
+            rel_key = (rel_root / d).as_posix().lower()
+            if rel_key not in expected_dirs:
+                try:
+                    d_path.rmdir()
+                except OSError:
+                    pass
+
     print(f"[ok] deployed {dst}")
 
 
-def resolve_pulse_node_command() -> str:
-    """Return 'node' if system Node >= 22.5 (supports node:sqlite); otherwise fall back to Antigravity's bundled agy-node.cmd."""
+def _node_supports_sqlite(node_exe: str) -> bool:
     try:
         r = subprocess.run(
-            ["node", "-e", "import('node:sqlite').then(()=>process.exit(0)).catch(()=>process.exit(1))"],
+            [node_exe, "-e", "import('node:sqlite').then(()=>process.exit(0)).catch(()=>process.exit(1))"],
             capture_output=True,
             timeout=5,
         )
-        if r.returncode == 0:
-            return "node"
+        return r.returncode == 0
     except Exception:
-        pass
+        return False
+
+
+def resolve_pulse_node_command() -> tuple:
+    """Resolve an absolute Node command that supports node:sqlite.
+
+    Always returns an absolute path when possible (never bare 'node') to avoid
+    Antigravity's Windows sidecar wrapper bug under non-ASCII user directories.
+    Returns (command_str, reason_str).
+    """
+    which_node = shutil.which("node")
+    if which_node:
+        abs_node = os.path.abspath(which_node)
+        if _node_supports_sqlite(abs_node):
+            return abs_node, "system Node (absolute path)"
     candidates = [
         pathlib.Path(os.environ.get("APPDATA", "")) / "Antigravity" / "bin" / "agy-node.cmd",
         HOME / "AppData" / "Roaming" / "Antigravity" / "bin" / "agy-node.cmd",
     ]
     for c in candidates:
         if c.exists():
-            return str(c)
-    return "node"
+            return str(c.resolve()), "Antigravity bundled agy-node.cmd"
+    if which_node:
+        return os.path.abspath(which_node), "system Node fallback"
+    return "node", "bare node fallback"
 
 
 def patch_pulse_sidecar_command(plugin_dir: pathlib.Path, dry_run: bool):
     sidecar_json = plugin_dir / "sidecars" / "pulse" / "sidecar.json"
     if not sidecar_json.exists():
         return
-    cmd = resolve_pulse_node_command()
+    cmd, reason = resolve_pulse_node_command()
     if cmd == "node":
         return
     if dry_run:
-        print(f"[dry-run] set gemini-pulse sidecar command -> {cmd}")
+        print(f"[dry-run] set gemini-pulse sidecar command -> {cmd} ({reason})")
         return
     try:
         data = json.loads(sidecar_json.read_text(encoding="utf-8"))
         data["command"] = cmd
         sidecar_json.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        print(f"[ok] system Node lacks node:sqlite; auto-configured gemini-pulse -> {cmd}")
+        print(f"[ok] configured gemini-pulse sidecar command -> {cmd} ({reason})")
     except Exception as exc:
         print(f"[warn] could not patch sidecar.json command: {exc}")
 

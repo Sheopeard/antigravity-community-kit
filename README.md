@@ -5,12 +5,17 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows-0078D4.svg)](#快速开始windows)
 [![Zero External Dependencies](https://img.shields.io/badge/Runtime%20Deps-Zero-16a34a.svg)](#目录结构)
-[![Release](https://img.shields.io/badge/Release-v2.1.0-1a73e8.svg)](https://github.com/yuhaojie217/antigravity-community-kit/releases)
+[![Release](https://img.shields.io/badge/Release-v2.1.1-1a73e8.svg)](https://github.com/yuhaojie217/antigravity-community-kit/releases)
 [![GitHub Downloads](https://img.shields.io/github/downloads/yuhaojie217/antigravity-community-kit/total?label=Downloads&color=16a34a)](https://github.com/yuhaojie217/antigravity-community-kit/releases)
 
 > 💬 **社区交流与反馈 QQ 群**：**`1137980225`**（平时 GitHub Issue / 评论区反馈可能回复不够及时，欢迎进群一起聊哈基米日常用法、提交主题包反馈与脑洞建议！）
 
 ---
+
+## v2.1.1 热修要点
+
+- **Windows 中文用户目录适配**：`install.py` 自动将 `gemini-pulse` 的 `sidecar.json` 写入 Node **绝对路径**（优先系统 Node 22.5+/24，旧版或无 Node 回退内置 `agy-node.cmd`），不再保留裸 `"node"`，彻底绕过中文用户目录下 Antigravity 宿主 sidecar 包装器截断报错；
+- **热更新防目录占用删空**：`copy_tree_clean()` 改为无损原地覆盖 + 温和清理孤立旧文件，即使未关闭 Antigravity 直接运行 `install.py`，也不会因 `sidecars/pulse` 目录被进程锁定而删空插件或抛出 `PermissionError`。
 
 ## v2.1.0 更新要点
 

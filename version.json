@@ -1,7 +1,7 @@
 {
-  "version": "2.1.0",
-  "tag": "v2.1.0",
-  "title": "v2.1.0：暗色克制分界线 + 零 403 更新检查 + agy-node 自动适配",
-  "url": "https://github.com/yuhaojie217/antigravity-community-kit/releases/tag/v2.1.0",
-  "notes": "1. 修复有更新时「前往下载」主按钮文字过淡不可见问题\n2. 暗色模式全色系新增克制 1px 侧栏与顶栏层级分界线\n3. 更新检查改走 version.json + jsDelivr 三级降级，根治共享代理 IP 触发 GitHub API 403 限流\n4. install.py 自动检测旧版 Node 并切换内置 agy-node.cmd，同时保留运行中 port.txt，解决更新后配额球卡待就绪"
+  "version": "2.1.1",
+  "tag": "v2.1.1",
+  "title": "v2.1.1 热修：Windows 中文用户目录 Node 绝对路径适配 + 热更新防删空",
+  "url": "https://github.com/yuhaojie217/antigravity-community-kit/releases/tag/v2.1.1",
+  "notes": "1. install.py 强制将 gemini-pulse 的 sidecar command 写入 Node 绝对路径（优先系统 Node 22.5+/24，回退内置 agy-node.cmd），绕过 Windows 中文用户目录下宿主裸 node 包装器报错\n2. install.py 的 copy_tree_clean() 改为无损原地覆盖 + 温和清理孤立文件，彻底避免 Antigravity 未关闭时覆盖更新因目录占用把插件删成空壳"
 }
