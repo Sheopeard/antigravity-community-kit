@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows-0078D4.svg)](#快速开始windows)
 [![Zero External Dependencies](https://img.shields.io/badge/Runtime%20Deps-Zero-16a34a.svg)](#目录结构)
-[![Release](https://img.shields.io/badge/Release-v2.1.0-1a73e8.svg)](https://github.com/yuhaojie217/antigravity-community-kit/releases)
+[![Release](https://img.shields.io/badge/Release-v2.1.2-1a73e8.svg)](https://github.com/yuhaojie217/antigravity-community-kit/releases)
 [![GitHub Downloads](https://img.shields.io/github/downloads/yuhaojie217/antigravity-community-kit/total?label=Downloads&color=16a34a)](https://github.com/yuhaojie217/antigravity-community-kit/releases)
 
 > 💬 **社区交流与反馈 QQ 群**：**`1137980225`**（平时 GitHub Issue / 评论区反馈可能回复不够及时，欢迎进群一起聊哈基米日常用法、提交主题包反馈与脑洞建议！）
@@ -13,6 +13,18 @@
 > 🔧 **Fork 增强（Windows 应用内代理 + 双端同步脚本）**：本 Fork 在上游 `v2.1.0` 基础上合并了 Antigravity **应用内 Clash/HTTP 代理补丁**（支持直接双击官方快捷方式启动，零外部启动器/常驻进程），并新增独立菜单脚本 **`AI-Proxy-Sync.bat`**（同步管理 Antigravity 与 ChatGPT/Codex 代理）。详见 [PROXY_SYNC.md](PROXY_SYNC.md)。
 
 ---
+
+## v2.1.2 修复要点
+
+- **一行命令一键校验更新（`--update`）**：`install.py` 新增 `--update` 子命令，并自动落盘至 `~/.gemini/antigravity/custom_theme/updater.py`；控制中心「更新与关于」新增**「复制更新命令」**按钮，支持自动拉取最新 Release、校验 SHA-256 并无损热覆盖，省去手动下载解压；
+- **小人关弹窗自动唤回**：修复打开控制中心换主题或打开原生设置弹窗后，关闭弹窗时小人卡在隐藏状态的问题；
+- **省电禁动画零鬼畜**：关闭「界面轻量过渡动画」改为仅关闭全局 `transition` 与套件自身动画，不再篡改宿主 `animation-duration`，彻底解决插件市场 Featured 轮播因 `animationend` 被压缩而鬼畜狂切的问题；
+- **按钮排版防折行**：控制中心操作按钮补齐 `white-space: nowrap`，修复「应用省电」按钮折行。
+
+## v2.1.1 热修要点
+
+- **Windows 中文用户目录适配**：`install.py` 自动将 `gemini-pulse` 的 `sidecar.json` 写入 Node **绝对路径**（优先系统 Node 22.5+/24，旧版或无 Node 回退内置 `agy-node.cmd`），不再保留裸 `"node"`，彻底绕过中文用户目录下 Antigravity 宿主 sidecar 包装器截断报错；
+- **热更新防目录占用删空**：`copy_tree_clean()` 改为无损原地覆盖 + 温和清理孤立旧文件，即使未关闭 Antigravity 直接运行 `install.py`，也不会因 `sidecars/pulse` 目录被进程锁定而删空插件或抛出 `PermissionError`。
 
 ## v2.1.0 更新要点
 
