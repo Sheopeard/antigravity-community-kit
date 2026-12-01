@@ -1,0 +1,42 @@
+# Windows 应用内代理与双端同步说明（Fork 增强版）
+
+本仓库基于上游 [yuhaojie217/antigravity-community-kit](https://github.com/yuhaojie217/antigravity-community-kit) `v2.1.0`，额外整合了 **Antigravity Windows 应用内代理补丁** 与 **独立双端代理同步脚本 `AI-Proxy-Sync.bat`**，实现双击官方 `Antigravity.exe` 快捷方式直接启动**汉化 + 主题 + 配额看板 + Clash/HTTP 代理**，无需任何常驻启动器、包装脚本或修改 Windows 全局环境变量。
+
+## 新增内容概览
+
+1. **应用内代理核心模块 (`injector/custom-proxy-main.js`)**
+   - 在 `dist/main.js` 创建任何窗口之前，为 Electron `session.defaultSession` 配置代理规则与环回旁路（`localhost`、`127.0.0.1`、`::1` 直连），同时完整保留官方独立 `<webview>` 的 BeyondCorp PAC 配置。
+   - 在 `dist/languageServer.js` 合并登录 shell 环境之后、启动原生 Windows `language_server.exe` 之前，清理大小写冲突变量并写入规范大写的 `HTTP_PROXY`、`HTTPS_PROXY`、`NO_PROXY`。
+   - 独立可编辑外部配置存放于 `%USERPROFILE%\.gemini\antigravity\proxy-config.json`（位于 `custom_theme/` 之外，社区更新与默认卸载均不会覆盖）。
+   - 日志全程脱敏，不输出代理凭据或授权令牌。
+
+2. **合并式无损 `app.asar` 补丁器 (`injector/patch_asar_stable.py`, `install.py`, `uninstall.py`)**
+   - 将汉化、主题与代理合并为单次无损 `app.asar` 安装，保留全部 `unpacked` 外置条目、官方同版本基线归档与 V8 Pickle / SHA-256 校验。
+   - 不兼容版本或基线校验失败时在替换前立即中止并给出具体原因；检测到 `Antigravity.exe` 运行中时不强杀会话。
+
+3. **独立工具脚本**
+   - **`AI-Proxy-Sync.bat`**：独立单文件极简命令行菜单工具（也可单独下载放桌面使用），支持：
+     - 实时查看 Windows 系统代理、Antigravity 配置/补丁、ChatGPT/Codex (`~/.codex/.env`) 及运行中进程 PEB 实际生效代理；
+     - 一键将当前 Windows 系统代理或手动输入的新代理同步写入 Antigravity 与 ChatGPT/Codex（自动留 `.bak` 备份、原子写入、保留注释与其他环境变量、禁止将明文账密写入 `.codex/.env`）；
+     - 经代理测试 TCP 端口与 Google OAuth / OpenAI / ChatGPT 端点连通性（不触发交互登录）；
+     - 官方更新覆盖 `app.asar` 后一键重打补丁 / 一键无损恢复官方原版。
+   - **`Install-AntigravityCommunityProxy.ps1`**：安装 / 更新后重装 / `-Check` 只读检查 / `-DryRun` 演练入口。
+   - **`Restore-AntigravityOfficial.ps1`**：无损恢复同版本官方 `app.asar`。
+   - **`Verify-AntigravityProxy.ps1`**：只读验收与诊断（核对快捷方式、PEB 代理环境变量、OAuth 连通性、`gemini-pulse`、`main.log` 与 Clash `/connections` 路由）。
+
+## 快速使用
+
+```powershell
+# 1. 先正常退出 Antigravity
+# 2. 安装社区汉化 + 主题 + 配额看板 + 应用内代理补丁（默认写入 http://127.0.0.1:17890）
+.\Install-AntigravityCommunityProxy.ps1
+
+# 如需指定端口（例如 7892）：
+.\Install-AntigravityCommunityProxy.ps1 -ProxyUrl "http://127.0.0.1:7892"
+```
+
+日常管理可直接双击 **`AI-Proxy-Sync.bat`**（或命令行运行 `AI-Proxy-Sync.bat --status` / `AI-Proxy-Sync.bat --test`）。
+
+## 官方客户端更新后
+
+直接通过 Antigravity 内置更新渠道更新即可；更新覆盖 `app.asar` 后，正常退出 Antigravity，再次运行 `.\Install-AntigravityCommunityProxy.ps1`（或在 `AI-Proxy-Sync.bat` 菜单选 `[5]`）即可重新应用补丁，原有代理配置、登录态与项目会话均保持不变。
