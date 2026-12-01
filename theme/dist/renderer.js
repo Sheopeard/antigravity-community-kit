@@ -265,9 +265,9 @@ function applyKitPrefs() {
   if (typeof restartMuseAnimLoop === 'function') restartMuseAnimLoop();
   else if (typeof applyPoseFrame === 'function') applyPoseFrame();
 
-  const ctxBtn = document.getElementById('agy-codex-ctx-btn');
-  if (ctxBtn) {
-    ctxBtn.style.display = kitPrefs.pulse ? '' : 'none';
+  for (const id of ['agy-codex-ctx-btn', 'agy-composer-quota']) {
+    const button = document.getElementById(id);
+    if (button) button.style.display = kitPrefs.pulse ? '' : 'none';
   }
   if (!kitPrefs.pulse && typeof closePulseViews === 'function') {
     closePulseViews(false);
@@ -502,7 +502,7 @@ function translateText(text) {
 const EXCLUDE_SEL =
   '[data-quotable="true"], [data-testid="planner-response-text"], .markdown-body, .prose, [class*="markdown"], [class*="prose"], [contenteditable="true"], textarea, pre, code, ' +
   '.monaco-editor, .cm-content, .hljs, .notranslate, ' +
-  '#hakimi-muse-stage, #hakimi-say, #agy-codex-ctx-btn, #agy-codex-ctx-popover, #agy-pulse-drawer, #agy-model-picker, #agy-cc-backdrop, #agy-cc-modal';
+  '#hakimi-muse-stage, #hakimi-say, #agy-codex-ctx-btn, #agy-composer-quota, #agy-codex-ctx-popover, #agy-pulse-drawer, #agy-model-picker, #agy-cc-backdrop, #agy-cc-modal';
 
 const ATTRS = ['placeholder', 'data-placeholder', 'aria-placeholder', 'title', 'aria-label'];
 
@@ -728,7 +728,8 @@ body.theme-dark #hakimi-say::after {
 }
 
 /* --- Codex-Style Context Ring Left of Permissions Button --- */
-#agy-codex-ctx-btn {
+#agy-codex-ctx-btn,
+#agy-composer-quota {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -750,7 +751,9 @@ body.theme-dark #hakimi-say::after {
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 #agy-codex-ctx-btn:hover,
-#agy-codex-ctx-btn.drawer-open {
+#agy-codex-ctx-btn.drawer-open,
+#agy-composer-quota:hover,
+#agy-composer-quota.drawer-open {
   background: var(--gs-accent-soft, rgba(26, 115, 232, 0.08));
   color: var(--gs-ink, #1f1f1f);
   border-color: rgba(128, 138, 155, 0.18);
@@ -775,6 +778,31 @@ body.theme-dark #agy-codex-ctx-btn[data-level="warn"] .codex-ctx-pct { color: #f
 #agy-codex-ctx-btn[data-level="danger"] .codex-ring-fg { stroke: #dc2626; }
 #agy-codex-ctx-btn[data-level="danger"] .codex-ctx-pct { color: #dc2626; font-weight: 600; }
 body.theme-dark #agy-codex-ctx-btn[data-level="danger"] .codex-ctx-pct { color: #f87171; }
+
+#agy-composer-quota {
+  gap: 8px;
+  padding-inline: 5px;
+  margin-right: 0;
+  --agy-quota-good: #15803d;
+  --agy-quota-warn: #a16207;
+  --agy-quota-danger: #dc2626;
+}
+html[data-agy-dark="1"] #agy-composer-quota {
+  --agy-quota-good: #34d399;
+  --agy-quota-warn: #fbbf24;
+  --agy-quota-danger: #f87171;
+}
+#agy-composer-quota .agy-quota-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+#agy-composer-quota [data-level="good"] { color: var(--agy-quota-good); }
+#agy-composer-quota [data-level="warn"] { color: var(--agy-quota-warn); }
+#agy-composer-quota [data-level="danger"] { color: var(--agy-quota-danger); }
+#agy-composer-quota .agy-quota-dial { width: 20px; height: 20px; flex-shrink: 0; }
+#agy-composer-quota .agy-quota-track { opacity: 0.28; }
+#agy-composer-quota .agy-quota-fill[stroke-dasharray="0 100"] { visibility: hidden; }
 
 /* Codex Hover Popover Card (Direction B · Ring Gauge Layout v1.1.0) */
 #agy-codex-ctx-popover {
@@ -2513,6 +2541,7 @@ const SEG_COLOR_HEX = {
 };
 
 let popHideTimer = 0;
+let pulseDrawerTrigger = null;
 
 function fmtCompact(n) {
   const v = Number(n || 0);
@@ -2539,7 +2568,8 @@ function findPermissionButtonInComposer(composer) {
   if (!composer) return null;
   const micBtn = composer.querySelector('button[data-tooltip-id="input-send-button-record-tooltip"]');
   const sendBtn = composer.querySelector('button[data-testid="input-send-button"], button[data-testid="input-stop-button"], button[aria-label*="Send"], button[aria-label*="发送"]');
-  const buttons = Array.from(composer.querySelectorAll('button, [role="button"]')).filter((b) => b.id !== 'agy-codex-ctx-btn');
+  const buttons = Array.from(composer.querySelectorAll('button, [role="button"]'))
+    .filter((b) => b.id !== 'agy-codex-ctx-btn' && b.id !== 'agy-composer-quota');
 
   // 1. Explicit match for permission / execution policy selector text
   const permRx = /\b(Turbo|Auto|Strict|Review|Ask|Sandbox|Always\s*proceed|Request\s*review)\b|自动|极速|严格|审核|沙箱|始终允许|请求审查/i;
@@ -2604,7 +2634,8 @@ function closePulseViews(restoreFocus = false) {
     drawer.inert = true;
     notifyPulseFrame({ type: 'gemini-pulse:active', active: false });
   }
-  const btn = document.getElementById('agy-codex-ctx-btn');
+  const btn = (pulseDrawerTrigger?.isConnected && pulseDrawerTrigger) || document.getElementById('agy-codex-ctx-btn');
+  pulseDrawerTrigger = null;
   if (btn) {
     btn.classList.remove('drawer-open');
     btn.setAttribute('aria-expanded', 'false');
@@ -2615,7 +2646,7 @@ function closePulseViews(restoreFocus = false) {
 
 function dismissPulseOutside(event) {
   const target = event.target;
-  if (target instanceof Element && target.closest('#agy-pulse-drawer, #agy-codex-ctx-popover, #agy-codex-ctx-btn')) return;
+  if (target instanceof Element && target.closest('#agy-pulse-drawer, #agy-codex-ctx-popover, #agy-codex-ctx-btn, #agy-composer-quota')) return;
   closePulseViews();
 }
 
@@ -2635,7 +2666,7 @@ window.addEventListener('message', (event) => {
   }
 });
 
-function togglePulseSidePanel() {
+function togglePulseSidePanel(trigger = document.getElementById('agy-codex-ctx-btn')) {
   const drawer = ensurePulseSideDrawer();
   if (drawer.classList.contains('open')) {
     closePulseViews(true);
@@ -2662,10 +2693,10 @@ function togglePulseSidePanel() {
   }
   drawer.inert = false;
   drawer.classList.add('open');
-  const btn = document.getElementById('agy-codex-ctx-btn');
-  if (btn) {
-    btn.classList.add('drawer-open');
-    btn.setAttribute('aria-expanded', 'true');
+  pulseDrawerTrigger = trigger;
+  if (trigger) {
+    trigger.classList.add('drawer-open');
+    trigger.setAttribute('aria-expanded', 'true');
   }
   drawer.querySelector('.pulse-close').focus({ preventScroll: true });
   window.setTimeout(layoutMuseStage, 230);
@@ -2695,6 +2726,134 @@ function quotaRingColor(pct) {
   if (pct > 50) return dark ? '#34d399' : (readThemeMode() === 'claude' ? '#2f855a' : '#16a34a');
   if (pct >= 20) return dark ? '#fbbf24' : '#d97706';
   return dark ? '#f87171' : '#dc2626';
+}
+
+const COMPOSER_QUOTA_METERS = [
+  {
+    family: 'gemini',
+    label: 'Gemini',
+    icon: '<g transform="translate(12 12)"><path d="M0 -5Q.9 -.9 5 0Q.9 .9 0 5Q-.9 .9 -5 0Q-.9 -.9 0 -5Z" fill="currentColor"/></g>'
+  },
+  {
+    family: 'claude_gpt',
+    label: 'Claude / GPT',
+    // Claude Spark - Clay from https://www.anthropic.com/press-kit
+    // The denser spark uses a slightly smaller box to balance the Gemini mark.
+    icon: `<svg x="7.5" y="7.5" width="9" height="9" viewBox="0 0 94 94">
+      <path fill="currentColor" d="M18.7657 62.4437L37.1822 52.1167L37.4857 51.2122L37.1822 50.7085H36.2715L33.1852 50.5208L22.6615
+        50.2391L13.5545 49.8636L4.70044 49.3942L2.47428 48.9248L0.399902 46.1553L0.602281 44.794L2.47428
+        43.5266L5.15579 43.7613L11.0754 44.1837L19.98 44.794L26.4055 45.1695L35.9679 46.1553H37.4857L37.6881
+        45.545L37.1822 45.1695L36.7774 44.794L27.5692 38.5508L17.6021 31.9791L12.3908 28.1769L9.60812
+        26.2524L8.19147 24.4686L7.58433 20.5256L10.1141 17.7091L13.5545 17.9438L14.4146 18.1785L17.9056
+        20.8542L25.343 26.6279L35.0572 33.7629L36.4739 34.9364L37.0443 34.5514L37.1316 34.2792L36.4739
+        33.1996L31.212 23.6706L25.596 13.9539L23.0663 9.91695L22.4086 7.52296C22.1538 6.51831 22.0038 5.68714
+        22.0038 4.65957L24.8877 0.716544L26.5067 0.200195L30.4025 0.716544L32.0215 2.12477L34.4501
+        7.66379L38.3458 16.3478L44.4172 28.1769L46.188 31.6975L47.1493 34.9364L47.5035
+        35.9222H48.1106V35.3589L48.6166 28.6933L49.5273 20.5256L50.438 10.0108L50.7415 7.05356L52.2088
+        3.48605L55.1433 1.56148L57.42 2.64112L59.292 5.31674L59.039 7.05356L57.926 14.2824L55.7504
+        25.5952L54.3337 33.1996H55.1433L56.1046 32.2138L59.9497 27.1442L66.3752 19.0704L69.2085 15.8784L72.5478
+        12.3579L74.6728 10.668H78.7203L81.6548 15.0804L80.3394 19.6337L76.1906 24.8911L72.7502 29.3504L67.8172
+        35.9595L64.7562 41.2734L65.0307 41.7118L65.7681 41.6489L76.8989 39.255L82.9197 38.1753L90.1041
+        36.9549L93.3422 38.457L93.6963 40.006L92.4315 43.151L84.7411 45.0287L75.7353 46.8594L62.3244
+        50.0164L62.1759 50.1358L62.3512 50.3958L68.399 50.9432L70.9794 51.084H77.3037L89.0922 51.9759L92.1785
+        53.9944L93.9999 56.4822L93.6963 58.4068L88.9404 60.8008L82.5655 59.2987L67.6401 55.7312L62.5301
+        54.4638H61.8217V54.8862L66.0717 59.064L73.9139 66.1051L83.6786 75.2116L84.1845 77.4648L82.9197
+        79.2485L81.6042 79.0608L73.0032 72.5829L69.6639 69.6726L62.1759 63.3356H61.67V63.9928L63.3902
+        66.5276L72.5478 80.2812L73.0032 84.5059L72.3454 85.8672L69.9675 86.7121L67.3871 86.2427L61.9735
+        78.6852L56.4587 70.2359L52.0064 62.6315L51.4687 62.971L48.8189 91.2654L47.6047 92.7206L44.7714
+        93.8002L42.3934 92.0164L41.1286 89.1061L42.3934 83.3324L43.9113 75.8219L45.1255 69.8604L46.2386
+        62.4437L46.9184 59.9661L46.8583 59.8003L46.3153 59.8916L40.7238 67.5603L32.2239 79.0608L25.4948
+        86.2427L23.8758 86.8999L21.0931 85.4447L21.3461 82.863L22.9145 80.5629L32.2239 68.7338L37.8399
+        61.3641L41.4594 57.1337L41.4242 56.5218L41.2244 56.5048L16.489 72.6299L12.0873 73.1932L10.1647
+        71.4094L10.4176 68.4991L11.3283 67.5603L18.7657 62.4437Z"/>
+    </svg>`
+  }
+];
+
+const COMPOSER_QUOTA_ARCS = [
+  { period: '5h', path: 'M2.61 10.55 A9.5 9.5 0 0 1 21.39 10.55' },
+  { period: 'weekly', path: 'M2.61 13.45 A9.5 9.5 0 0 0 21.39 13.45' }
+];
+
+function createComposerQuotaButton() {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.id = 'agy-composer-quota';
+  button.className = 'notranslate';
+  button.setAttribute('aria-controls', 'agy-pulse-drawer');
+  button.setAttribute('aria-expanded', 'false');
+  // Both paths start on the left, so the colored remainder recedes from the right.
+  const arcs = COMPOSER_QUOTA_ARCS.map(({ period, path }) =>
+    '<g data-window="' + period + '" stroke="currentColor" stroke-width="2" stroke-linecap="round">' +
+      '<path class="agy-quota-track" d="' + path + '"/>' +
+      '<path class="agy-quota-fill" d="' + path + '" pathLength="100" stroke-dasharray="0 100"/>' +
+    '</g>'
+  ).join('');
+  button.innerHTML = COMPOSER_QUOTA_METERS.map(({ family, icon }) =>
+    '<span class="agy-quota-meter" data-family="' + family + '" aria-hidden="true">' +
+      '<svg class="agy-quota-dial" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+        arcs + icon +
+      '</svg><span class="agy-quota-pct">—</span>' +
+    '</span>'
+  ).join('');
+  button.addEventListener('click', (event) => {
+    event.stopPropagation();
+    togglePulseSidePanel(button);
+  });
+  return button;
+}
+
+function composerQuotaRemaining(bucket) {
+  if (!bucket || bucket.disabled) return null;
+  const pct = Number.isFinite(bucket.remainingFraction) ? bucket.remainingFraction * 100 : bucket.remainingPct;
+  return Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : null;
+}
+
+function formatComposerQuota(pct) {
+  if (pct === null) return '—';
+  const rounded = Math.round(pct);
+  if (rounded === 50 && pct > 50) return '>50%';
+  if (rounded === 20 && pct < 20) return '<20%';
+  return rounded + '%';
+}
+
+function renderComposerQuotaArc(meter, period, pct) {
+  const arc = meter.querySelector('[data-window="' + period + '"]');
+  const level = pct === null ? 'unknown' : pct > 50 ? 'good' : pct >= 20 ? 'warn' : 'danger';
+  if (arc.dataset.level !== level) arc.dataset.level = level;
+  const dash = (pct ?? 0) + ' 100';
+  const fill = arc.querySelector('.agy-quota-fill');
+  if (fill.getAttribute('stroke-dasharray') !== dash) fill.setAttribute('stroke-dasharray', dash);
+  return level;
+}
+
+function renderComposerQuota(quota) {
+  const button = document.getElementById('agy-composer-quota');
+  if (!button) return;
+  const pools = quota?.pools ?? (quota?.activePool ? [quota.activePool] : []);
+  const summaries = [];
+  for (const { family, label } of COMPOSER_QUOTA_METERS) {
+    const meter = button.querySelector('[data-family="' + family + '"]');
+    const pool = pools.find((candidate) => candidate.family === family);
+    const fiveHour = composerQuotaRemaining(pool?.window5h);
+    const weekly = composerQuotaRemaining(pool?.windowWeekly);
+    const fiveHourLevel = renderComposerQuotaArc(meter, '5h', fiveHour);
+    renderComposerQuotaArc(meter, 'weekly', weekly);
+
+    const number = meter.querySelector('.agy-quota-pct');
+    const fiveHourText = formatComposerQuota(fiveHour);
+    if (number.textContent !== fiveHourText) number.textContent = fiveHourText;
+    if (number.dataset.level !== fiveHourLevel) number.dataset.level = fiveHourLevel;
+
+    const name = label + (quota?.stale && (fiveHour !== null || weekly !== null) ? '（上次更新）' : '');
+    const fiveHourDetail = fiveHour === null ? '5 小时额度暂无数据' : '5 小时剩余 ' + fiveHourText;
+    const weeklyDetail = weekly === null ? '每周额度暂无数据' : '每周剩余 ' + formatComposerQuota(weekly);
+    const title = [name, fiveHourDetail, weeklyDetail].join('\n');
+    if (meter.title !== title) meter.title = title;
+    summaries.push([name, fiveHourDetail, weeklyDetail].join('，'));
+  }
+  const ariaLabel = summaries.join('，') + '。查看额度明细';
+  if (button.getAttribute('aria-label') !== ariaLabel) button.setAttribute('aria-label', ariaLabel);
 }
 
 function fmtResetCompact(sec) {
@@ -2806,6 +2965,7 @@ function renderCodexPopoverContent(payload) {
 function updateTelemetryUI(payload) {
   if (!payload) return;
   window.__agyLastTelemetry = payload;
+  renderComposerQuota(payload.quota);
   const m = payload.metrics;
 
   const btn = document.getElementById('agy-codex-ctx-btn');
@@ -2866,6 +3026,11 @@ function connectTelemetryStream() {
     es.onerror = () => {
       try { es.close(); } catch (_) {}
       if (window.__agyTelemetryES === es) window.__agyTelemetryES = null;
+      const quota = window.__agyLastTelemetry?.quota;
+      if (quota) {
+        quota.stale = true;
+        renderComposerQuota(quota);
+      }
       window.__agyTelemetryRetryTimer = window.setTimeout(connectTelemetryStream, 3500);
     };
   } catch (_) {}
@@ -3450,7 +3615,7 @@ function mountCodexRingAndTopTheme() {
   }
   if (st.textContent !== CUSTOM_UI_CSS) st.textContent = CUSTOM_UI_CSS;
 
-  // 1. Mount Codex Context Ring immediately to the left of the Permissions button inside .surface-composer
+  // 1. Place context and model quota next to the permissions button.
   const composer = document.querySelector('.surface-composer');
   if (composer) {
     bindComposerResizeObserver();
@@ -3464,7 +3629,7 @@ function mountCodexRingAndTopTheme() {
         ctxBtn.className = 'notranslate';
         ctxBtn.setAttribute('aria-label', '查看上下文窗口与模型额度');
         ctxBtn.setAttribute('aria-controls', 'agy-pulse-drawer');
-        ctxBtn.setAttribute('aria-expanded', String(document.getElementById('agy-pulse-drawer')?.classList.contains('open') === true));
+        ctxBtn.setAttribute('aria-expanded', 'false');
         ctxBtn.innerHTML =
           '<svg class="codex-ring-svg" viewBox="0 0 16 16" fill="none">' +
             '<circle class="codex-ring-bg" cx="8" cy="8" r="5.4" stroke-width="2.1"/>' +
@@ -3511,11 +3676,16 @@ function mountCodexRingAndTopTheme() {
         });
       }
 
-      if (ctxBtn.parentElement !== anchor.parentElement || ctxBtn.nextElementSibling !== anchor) {
-        anchor.parentElement.insertBefore(ctxBtn, anchor);
+      const quotaButton = document.getElementById('agy-composer-quota') || createComposerQuotaButton();
+      if (quotaButton.nextElementSibling !== anchor) {
+        anchor.parentElement.insertBefore(quotaButton, anchor);
       }
-      ctxBtn.style.display = kitPrefs.pulse ? '' : 'none';
+      if (ctxBtn.nextElementSibling !== quotaButton) {
+        anchor.parentElement.insertBefore(ctxBtn, quotaButton);
+      }
+      ctxBtn.style.display = quotaButton.style.display = kitPrefs.pulse ? '' : 'none';
       if (window.__agyLastTelemetry) updateTelemetryUI(window.__agyLastTelemetry);
+      else renderComposerQuota();
     }
   }
 
@@ -3625,7 +3795,7 @@ function findModelTriggerInComposer(composer) {
   const buttons = root.querySelectorAll('button, [role="button"]');
   for (let i = 0; i < buttons.length; i++) {
     const b = buttons[i];
-    if (b.id === 'agy-codex-ctx-btn') continue;
+    if (b.id === 'agy-codex-ctx-btn' || b.id === 'agy-composer-quota') continue;
     const txt = (b.textContent || '').replace(/\s+/g, ' ').trim();
     if (txt.length >= 3 && txt.length <= 64 && MODEL_NAME_RX.test(txt)) {
       return b;
@@ -5083,7 +5253,7 @@ function ensureObserver() {
     syncPulseDrawerSurface();
     syncHakimiState();
     const composer = document.querySelector('.surface-composer');
-    const needsRing = !document.getElementById('agy-codex-ctx-btn') && !!composer;
+    const needsRing = !!composer && (!document.getElementById('agy-codex-ctx-btn') || !document.getElementById('agy-composer-quota'));
     const needsTheme = !document.getElementById('agy-inline-theme-btn') && !!document.querySelector('[data-testid="title-menu-bar"]');
     if (needsRing || needsTheme) mountCodexRingAndTopTheme();
     else if (composer) enhanceModelTriggerButton(composer);
@@ -5112,7 +5282,7 @@ function ensureObserver() {
     darkObs.observe(document.body, { attributes: true, attributeFilter: ['class'] });
   }
 
-  const ownControls = '#hakimi-muse-stage, #hakimi-say, #agy-inline-theme-btn, #agy-theme-dial-pop, #agy-cc-backdrop, #agy-cc-modal, #agy-codex-ctx-btn, #agy-codex-ctx-popover, #agy-pulse-drawer, #agy-file-ctx-menu, #agy-model-picker';
+  const ownControls = '#hakimi-muse-stage, #hakimi-say, #agy-inline-theme-btn, #agy-theme-dial-pop, #agy-cc-backdrop, #agy-cc-modal, #agy-codex-ctx-btn, #agy-composer-quota, #agy-codex-ctx-popover, #agy-pulse-drawer, #agy-file-ctx-menu, #agy-model-picker';
   const streamSkipSel = '.markdown-body, pre, code, [data-testid="planner-response-text"], .monaco-editor, .cm-content';
   const observer = new MutationObserver((mutations) => {
     let hostChanged = false;

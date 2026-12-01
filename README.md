@@ -10,7 +10,7 @@
 
 > 💬 **社区交流与反馈 QQ 群**：**`1137980225`**（平时 GitHub Issue / 评论区反馈可能回复不够及时，欢迎进群一起聊哈基米日常用法、提交主题包反馈与脑洞建议！）
 
-> 🔧 **Fork 增强（Windows 应用内代理 + 双端同步脚本）**：本 Fork 在上游 `v2.1.0` 基础上合并了 Antigravity **应用内 Clash/HTTP 代理补丁**（支持直接双击官方快捷方式启动，零外部启动器/常驻进程），并新增独立菜单脚本 **`AI-Proxy-Sync.bat`**（同步管理 Antigravity 与 ChatGPT/Codex 代理）。详见 [PROXY_SYNC.md](PROXY_SYNC.md)。
+> 🔧 **Fork 增强（Windows 应用内代理 + 双端同步脚本）**：本 Fork 基于上游 `v2.1.2` 合并了 Antigravity **应用内 Clash/HTTP 代理补丁**（支持直接双击官方快捷方式启动，零外部启动器/常驻进程），保留上游 `updater.py --update` 一键校验更新（同时保护应用内代理配置与补丁模块不被覆盖），并新增独立菜单脚本 **`AI-Proxy-Sync.bat`**（同步管理 Antigravity 与 ChatGPT/Codex 代理）。详见 [PROXY_SYNC.md](PROXY_SYNC.md)。
 
 ---
 

@@ -427,7 +427,9 @@ function Find-ToolkitPaths {
 
     $installPs1 = $null
     $restorePs1 = $null
+    $installPy = $null
     $patcherPy = $null
+    $proxyMainJs = $null
     foreach ($dir in $candidates) {
         if (-not $installPs1 -and (Test-Path (Join-Path $dir 'Install-AntigravityCommunityProxy.ps1'))) {
             $installPs1 = Join-Path $dir 'Install-AntigravityCommunityProxy.ps1'
@@ -435,17 +437,32 @@ function Find-ToolkitPaths {
         if (-not $restorePs1 -and (Test-Path (Join-Path $dir 'Restore-AntigravityOfficial.ps1'))) {
             $restorePs1 = Join-Path $dir 'Restore-AntigravityOfficial.ps1'
         }
-        $p1 = Join-Path $dir 'antigravity-community-kit\injector\patch_asar_stable.py'
+        if (-not $installPy -and (Test-Path (Join-Path $dir 'install.py'))) {
+            $installPy = Join-Path $dir 'install.py'
+        }
+        $p1 = Join-Path $dir 'injector\patch_asar_stable.py'
         if (-not $patcherPy -and (Test-Path $p1)) { $patcherPy = $p1 }
+        $p2 = Join-Path $dir 'injector\custom-proxy-main.js'
+        if (-not $proxyMainJs -and (Test-Path $p2)) { $proxyMainJs = $p2 }
     }
+    $customThemeRoot = Join-Path $env:USERPROFILE '.gemini\antigravity\custom_theme'
+    $updaterPy = Join-Path $customThemeRoot 'updater.py'
+    if (-not (Test-Path $updaterPy)) { $updaterPy = $null }
     if (-not $patcherPy) {
-        $p2 = Join-Path $env:USERPROFILE '.gemini\antigravity\custom_theme\injector\patch_asar_stable.py'
-        if (Test-Path $p2) { $patcherPy = $p2 }
+        $p3 = Join-Path $customThemeRoot 'injector\patch_asar_stable.py'
+        if (Test-Path $p3) { $patcherPy = $p3 }
+    }
+    if (-not $proxyMainJs) {
+        $p4 = Join-Path $customThemeRoot 'injector\custom-proxy-main.js'
+        if (Test-Path $p4) { $proxyMainJs = $p4 }
     }
     return [pscustomobject]@{
         InstallPs1 = $installPs1
         RestorePs1 = $restorePs1
+        InstallPy = $installPy
+        UpdaterPy = $updaterPy
         PatcherPy = $patcherPy
+        ProxyMainJs = $proxyMainJs
     }
 }
 
@@ -631,26 +648,120 @@ function Invoke-AntigravityPatchAction([ValidateSet('install', 'restore')]$Actio
     if ($Action -eq 'install') {
         if ($paths.InstallPs1) {
             Write-Host "`n正在执行补丁安装/重装: $($paths.InstallPs1)" -ForegroundColor Cyan
-            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $paths.InstallPs1
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $paths.InstallPs1 2>&1 | ForEach-Object { Write-Host $_ }
         } elseif ($paths.PatcherPy) {
             $py = Get-Command python -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
             if (-not $py) { Write-Host '[错误] 未找到 python，无法执行补丁脚本。' -ForegroundColor Red; return }
-            & $py $paths.PatcherPy --ensure
+            & $py $paths.PatcherPy --ensure 2>&1 | ForEach-Object { Write-Host $_ }
         } else {
             Write-Host '[错误] 未找到 Install-AntigravityCommunityProxy.ps1 或 patch_asar_stable.py。' -ForegroundColor Red
         }
     } else {
         if ($paths.RestorePs1) {
             Write-Host "`n正在恢复官方原版 app.asar: $($paths.RestorePs1)" -ForegroundColor Cyan
-            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $paths.RestorePs1
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $paths.RestorePs1 2>&1 | ForEach-Object { Write-Host $_ }
         } elseif ($paths.PatcherPy) {
             $py = Get-Command python -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
             if (-not $py) { Write-Host '[错误] 未找到 python，无法执行恢复脚本。' -ForegroundColor Red; return }
-            & $py $paths.PatcherPy --restore
+            & $py $paths.PatcherPy --restore 2>&1 | ForEach-Object { Write-Host $_ }
         } else {
             Write-Host '[错误] 未找到 Restore-AntigravityOfficial.ps1 或 patch_asar_stable.py。' -ForegroundColor Red
         }
     }
+}
+
+function Invoke-CommunityKitUpdate([switch]$DryRun) {
+    $py = Get-Command python -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
+    if (-not $py) {
+        Write-Host '[错误] 未找到 python，无法执行一键校验更新。' -ForegroundColor Red
+        return $false
+    }
+
+    $paths = Find-ToolkitPaths
+    $updaterTarget = if ($paths.UpdaterPy) { $paths.UpdaterPy } elseif ($paths.InstallPy) { $paths.InstallPy } else { $null }
+    if (-not $updaterTarget) {
+        Write-Host '[错误] 未找到 updater.py 或 install.py，请先运行一次安装脚本。' -ForegroundColor Red
+        return $false
+    }
+
+    $deployedInjector = Join-Path $env:USERPROFILE '.gemini\antigravity\custom_theme\injector'
+    $deployedProxyMain = Join-Path $deployedInjector 'custom-proxy-main.js'
+    $deployedPatcher = Join-Path $deployedInjector 'patch_asar_stable.py'
+    $deployedUpdater = Join-Path $env:USERPROFILE '.gemini\antigravity\custom_theme\updater.py'
+
+    $bakProxyMain = if (Test-Path $deployedProxyMain) { [System.IO.File]::ReadAllBytes($deployedProxyMain) } elseif ($paths.ProxyMainJs) { [System.IO.File]::ReadAllBytes($paths.ProxyMainJs) } else { $null }
+    $bakPatcher = if ((Test-Path $deployedPatcher) -and ([System.IO.File]::ReadAllText($deployedPatcher, [System.Text.Encoding]::UTF8) -match 'agy-proxy-session-v1')) {
+        [System.IO.File]::ReadAllBytes($deployedPatcher)
+    } elseif ($paths.PatcherPy -and ([System.IO.File]::ReadAllText($paths.PatcherPy, [System.Text.Encoding]::UTF8) -match 'agy-proxy-session-v1')) {
+        [System.IO.File]::ReadAllBytes($paths.PatcherPy)
+    } else { $null }
+    $bakUpdater = if ((Test-Path $deployedUpdater) -and ([System.IO.File]::ReadAllText($deployedUpdater, [System.Text.Encoding]::UTF8) -match '_preserve_in_app_proxy_files')) {
+        [System.IO.File]::ReadAllBytes($deployedUpdater)
+    } elseif ($paths.InstallPy -and ([System.IO.File]::ReadAllText($paths.InstallPy, [System.Text.Encoding]::UTF8) -match '_preserve_in_app_proxy_files')) {
+        [System.IO.File]::ReadAllBytes($paths.InstallPy)
+    } else { $null }
+
+    $agy = Read-AntigravityProxyStatus
+    $prevHttp = $env:HTTP_PROXY
+    $prevHttps = $env:HTTPS_PROXY
+    $prevNo = $env:NO_PROXY
+    $prevPyUtf8 = $env:PYTHONUTF8
+    $prevPyIoEnc = $env:PYTHONIOENCODING
+    if ($agy.IsValid -and $agy.PortOpen) {
+        $env:HTTP_PROXY = $agy.SanitizedUrl
+        $env:HTTPS_PROXY = $agy.SanitizedUrl
+        $env:NO_PROXY = 'localhost,127.0.0.1,::1'
+        Write-Host "`n正在通过 $($agy.MaskedUrl) 运行一键校验更新 ($updaterTarget --update)..." -ForegroundColor Cyan
+    } else {
+        Write-Host "`n正在运行一键校验更新 ($updaterTarget --update)..." -ForegroundColor Cyan
+    }
+
+    $exitCode = 1
+    try {
+        $env:PYTHONUTF8 = '1'
+        $env:PYTHONIOENCODING = 'utf-8'
+        $cmdArgs = @($updaterTarget, '--update')
+        if ($DryRun) { $cmdArgs += '--dry-run' }
+        & $py @cmdArgs 2>&1 | ForEach-Object { Write-Host $_ }
+        $exitCode = $LASTEXITCODE
+    } finally {
+        $env:HTTP_PROXY = $prevHttp
+        $env:HTTPS_PROXY = $prevHttps
+        $env:NO_PROXY = $prevNo
+        $env:PYTHONUTF8 = $prevPyUtf8
+        $env:PYTHONIOENCODING = $prevPyIoEnc
+    }
+
+    if (-not $DryRun) {
+        $restoredAny = $false
+        if ($bakProxyMain -and -not (Test-Path $deployedProxyMain)) {
+            New-Item -ItemType Directory -Path $deployedInjector -Force | Out-Null
+            [System.IO.File]::WriteAllBytes($deployedProxyMain, $bakProxyMain)
+            $restoredAny = $true
+        }
+        if ($bakPatcher -and ((-not (Test-Path $deployedPatcher)) -or ([System.IO.File]::ReadAllText($deployedPatcher, [System.Text.Encoding]::UTF8) -notmatch 'agy-proxy-session-v1'))) {
+            New-Item -ItemType Directory -Path $deployedInjector -Force | Out-Null
+            [System.IO.File]::WriteAllBytes($deployedPatcher, $bakPatcher)
+            $restoredAny = $true
+        }
+        if ($bakUpdater -and ((-not (Test-Path $deployedUpdater)) -or ([System.IO.File]::ReadAllText($deployedUpdater, [System.Text.Encoding]::UTF8) -notmatch '_preserve_in_app_proxy_files'))) {
+            [System.IO.File]::WriteAllBytes($deployedUpdater, $bakUpdater)
+            $restoredAny = $true
+        }
+        if ($restoredAny) {
+            Write-Host '[保护] 已自动保留本地应用内代理补丁模块与 updater.py。' -ForegroundColor Green
+        }
+    }
+
+    if ($exitCode -eq 0) {
+        if (-not $DryRun) {
+            Write-Host '[完成] 若 Antigravity 正在运行，按 Ctrl + R 即可刷新新版本主题/汉化。' -ForegroundColor Green
+            Write-Host '       如后续官方客户端更新覆盖 app.asar，正常退出后选 [5] 重打补丁即可。' -ForegroundColor DarkGray
+        }
+        return $true
+    }
+    Write-Host "[失败] 更新命令退出码: $exitCode" -ForegroundColor Red
+    return $false
 }
 
 $rawArgs = if ($env:AI_PROXY_BAT_ARGS) { $env:AI_PROXY_BAT_ARGS.Trim() } else { '' }
@@ -660,6 +771,11 @@ if ($rawArgs -match '^(?:--status|-status)$') {
 }
 if ($rawArgs -match '^(?:--test|-test)$') {
     $ok = Invoke-ConnectivityTest
+    if ($ok) { exit 0 } else { exit 1 }
+}
+if ($rawArgs -match '^(?:--update-kit|-update-kit)(?:\s+(?:--dry-run|-dry-run))?$') {
+    $isDry = $rawArgs -match '(?:--dry-run|-dry-run)'
+    $ok = Invoke-CommunityKitUpdate -DryRun:$isDry
     if ($ok) { exit 0 } else { exit 1 }
 }
 if ($rawArgs -match '^(?:--sync-test-only)$') {
@@ -677,9 +793,10 @@ while ($true) {
     Write-Host '  [4] 测试代理连通性 (TCP 端口 + Google OAuth + OpenAI)'
     Write-Host '  [5] 官方更新后，重新安装 / 修复 Antigravity 补丁'
     Write-Host '  [6] 无损恢复 Antigravity 官方原版'
+    Write-Host '  [7] 一键校验更新 Community Kit (主题 / 汉化 / 配额看板)'
     Write-Host '  [0] 退出'
     Write-Host '----------------------------------------------------------------' -ForegroundColor DarkGray
-    $choice = (Read-Host '请输入选项编号 [0-6]').Trim()
+    $choice = (Read-Host '请输入选项编号 [0-7]').Trim()
     switch ($choice) {
         '1' { }
         '2' {
@@ -717,9 +834,13 @@ while ($true) {
             }
             $null = Read-Host "`n按回车返回菜单"
         }
+        '7' {
+            $null = Invoke-CommunityKitUpdate
+            $null = Read-Host "`n按回车返回菜单"
+        }
         '0' { exit 0 }
         default {
-            Write-Host '无效选项，请输入 0 到 6 之间的数字。' -ForegroundColor Yellow
+            Write-Host '无效选项，请输入 0 到 7 之间的数字。' -ForegroundColor Yellow
         }
     }
 }

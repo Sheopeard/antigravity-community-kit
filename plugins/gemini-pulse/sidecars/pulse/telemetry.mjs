@@ -769,6 +769,7 @@ export async function buildFullTelemetryPayload({ convId = "auto", forceQuota = 
       activeTitle: (target && target.title) || fullMetrics?.titlePreview || "",
       settings,
       quota: {
+        pools: quota.pools,
         activePool,
         account: quota.account,
         stale: quota.stale,

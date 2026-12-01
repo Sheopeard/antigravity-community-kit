@@ -1,6 +1,6 @@
 # Windows 应用内代理与双端同步说明（Fork 增强版）
 
-本仓库基于上游 [yuhaojie217/antigravity-community-kit](https://github.com/yuhaojie217/antigravity-community-kit) `v2.1.0`，额外整合了 **Antigravity Windows 应用内代理补丁** 与 **独立双端代理同步脚本 `AI-Proxy-Sync.bat`**，实现双击官方 `Antigravity.exe` 快捷方式直接启动**汉化 + 主题 + 配额看板 + Clash/HTTP 代理**，无需任何常驻启动器、包装脚本或修改 Windows 全局环境变量。
+本仓库基于上游 [yuhaojie217/antigravity-community-kit](https://github.com/yuhaojie217/antigravity-community-kit) `v2.1.2`，额外整合了 **Antigravity Windows 应用内代理补丁** 与 **独立双端代理同步脚本 `AI-Proxy-Sync.bat`**，实现双击官方 `Antigravity.exe` 快捷方式直接启动**汉化 + 主题 + 配额看板 + Clash/HTTP 代理**，无需任何常驻启动器、包装脚本或修改 Windows 全局环境变量。
 
 ## 新增内容概览
 
@@ -19,7 +19,8 @@
      - 实时查看 Windows 系统代理、Antigravity 配置/补丁、ChatGPT/Codex (`~/.codex/.env`) 及运行中进程 PEB 实际生效代理；
      - 一键将当前 Windows 系统代理或手动输入的新代理同步写入 Antigravity 与 ChatGPT/Codex（自动留 `.bak` 备份、原子写入、保留注释与其他环境变量、禁止将明文账密写入 `.codex/.env`）；
      - 经代理测试 TCP 端口与 Google OAuth / OpenAI / ChatGPT 端点连通性（不触发交互登录）；
-     - 官方更新覆盖 `app.asar` 后一键重打补丁 / 一键无损恢复官方原版。
+     - 官方更新覆盖 `app.asar` 后一键重打补丁 / 一键无损恢复官方原版；
+     - 一键校验更新 Community Kit（调用 `updater.py --update` 并自动保护本地应用内代理模块）。
    - **`Install-AntigravityCommunityProxy.ps1`**：安装 / 更新后重装 / `-Check` 只读检查 / `-DryRun` 演练入口。
    - **`Restore-AntigravityOfficial.ps1`**：无损恢复同版本官方 `app.asar`。
    - **`Verify-AntigravityProxy.ps1`**：只读验收与诊断（核对快捷方式、PEB 代理环境变量、OAuth 连通性、`gemini-pulse`、`main.log` 与 Clash `/connections` 路由）。

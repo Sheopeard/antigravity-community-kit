@@ -313,7 +313,6 @@ async function handleRequest(req, res) {
       try {
         const payload = await buildFullTelemetryPayload({ convId, forceQuota: false, compact });
         if (closed) return;
-        const ap = payload.quota?.activePool;
         const sig = JSON.stringify([
           payload.activeConversationId,
           payload.metrics?.steps,
@@ -322,10 +321,7 @@ async function handleRequest(req, res) {
           payload.metrics?.contextLimit,
           payload.metrics?.contextPct,
           payload.settings?.capMode,
-          payload.quota?.fetchedAt,
-          payload.quota?.account,
-          ap?.window5h?.remainingPct,
-          ap?.windowWeekly?.remainingPct,
+          payload.quota,
           compact ? 1 : (payload.trend7d?.totals?.tokens || 0)
         ]);
         if (sig !== lastSig) {
