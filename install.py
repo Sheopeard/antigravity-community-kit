@@ -12,20 +12,32 @@ What it does:
 """
 
 import argparse
+import hashlib
 import json
 import os
 import pathlib
 import shutil
 import subprocess
 import sys
+import tempfile
+import urllib.request
+import zipfile
 
 KIT_ROOT = pathlib.Path(__file__).resolve().parent
 HOME = pathlib.Path.home()
 CUSTOM_THEME_DIR = HOME / ".gemini" / "antigravity" / "custom_theme"
 APP_DIR = CUSTOM_THEME_DIR / "app"
 INJECTOR_DIR = CUSTOM_THEME_DIR / "injector"
+UPDATER_PATH = CUSTOM_THEME_DIR / "updater.py"
 PLUGINS_DIR = HOME / ".gemini" / "config" / "plugins"
 CONFIG_JSON = HOME / ".gemini" / "config" / "config.json"
+
+REPO_SLUG = "yuhaojie217/antigravity-community-kit"
+VERSION_META_URLS = (
+    f"https://raw.githubusercontent.com/{REPO_SLUG}/main/version.json",
+    f"https://cdn.jsdelivr.net/gh/{REPO_SLUG}@main/version.json",
+    f"https://api.github.com/repos/{REPO_SLUG}/releases/latest",
+)
 
 
 def copy_tree_clean(src: pathlib.Path, dst: pathlib.Path, dry_run: bool, preserve_rel_files=()):
@@ -163,12 +175,158 @@ def enable_plugins_in_config(plugin_names, dry_run: bool):
     print(f"[ok] enabled {plugin_names} in {CONFIG_JSON}")
 
 
+def fetch_latest_release_meta() -> dict:
+    """Fetch latest release metadata using version.json + jsDelivr + GitHub API fallback."""
+    headers = {"User-Agent": "antigravity-community-kit-updater", "Accept": "application/json"}
+    last_err = None
+    for url in VERSION_META_URLS:
+        try:
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                raw = json.loads(resp.read().decode("utf-8"))
+            if "api.github.com" in url:
+                tag = str(raw.get("tag_name") or "").strip()
+                ver = tag.lstrip("vV")
+                assets = raw.get("assets") or []
+                zip_url = ""
+                for a in assets:
+                    if str(a.get("name", "")).endswith(".zip") and a.get("browser_download_url"):
+                        zip_url = str(a["browser_download_url"])
+                        break
+                return {
+                    "version": ver,
+                    "tag": tag or f"v{ver}",
+                    "title": str(raw.get("name") or tag),
+                    "url": str(raw.get("html_url") or f"https://github.com/{REPO_SLUG}/releases"),
+                    "zip_url": zip_url or f"https://github.com/{REPO_SLUG}/releases/download/{tag}/antigravity-community-kit-{tag}.zip",
+                    "sha256": "",
+                    "notes": str(raw.get("body") or ""),
+                    "source": url,
+                }
+            ver = str(raw.get("version") or raw.get("tag") or "").lstrip("vV").strip()
+            tag = str(raw.get("tag") or (f"v{ver}" if ver else "")).strip()
+            zip_url = str(raw.get("zip_url") or "").strip() or (
+                f"https://github.com/{REPO_SLUG}/releases/download/{tag}/antigravity-community-kit-{tag}.zip"
+            )
+            return {
+                "version": ver,
+                "tag": tag,
+                "title": str(raw.get("title") or tag),
+                "url": str(raw.get("url") or f"https://github.com/{REPO_SLUG}/releases/tag/{tag}"),
+                "zip_url": zip_url,
+                "sha256": str(raw.get("sha256") or "").strip().lower(),
+                "notes": str(raw.get("notes") or ""),
+                "source": url,
+            }
+        except Exception as exc:
+            last_err = exc
+    raise RuntimeError(f"Failed to check latest release metadata: {last_err}")
+
+
+def run_self_update(dry_run: bool, with_asar: bool, install_dir: str = None) -> int:
+    print("[step] checking latest Antigravity Community Kit release...")
+    try:
+        meta = fetch_latest_release_meta()
+    except Exception as exc:
+        print(f"[error] {exc}")
+        print(f"[hint] Manual download: https://github.com/{REPO_SLUG}/releases")
+        return 1
+
+    tag = meta["tag"]
+    zip_url = meta["zip_url"]
+    expected_sha = meta["sha256"]
+    print(f"[info] latest release: {tag} (via {meta['source']})")
+    if meta["notes"]:
+        print("[info] release notes:")
+        for line in meta["notes"].splitlines()[:8]:
+            print("       " + line)
+    if dry_run:
+        print(f"[dry-run] would download: {zip_url}")
+        if expected_sha:
+            print(f"[dry-run] would verify SHA-256: {expected_sha}")
+        print(f"[dry-run] would run extracted install.py {'(with app.asar check)' if with_asar else '--skip-asar'}")
+        return 0
+
+    with tempfile.TemporaryDirectory(prefix="agy-kit-update-") as tmp:
+        tmp_dir = pathlib.Path(tmp)
+        zip_path = tmp_dir / f"antigravity-community-kit-{tag}.zip"
+        print(f"[step] downloading {zip_url} ...")
+        try:
+            req = urllib.request.Request(zip_url, headers={"User-Agent": "antigravity-community-kit-updater"})
+            hasher = hashlib.sha256()
+            total = 0
+            with urllib.request.urlopen(req, timeout=60) as resp, open(zip_path, "wb") as out:
+                clen = int(resp.headers.get("Content-Length") or 0)
+                while True:
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    out.write(chunk)
+                    hasher.update(chunk)
+                    total += len(chunk)
+                    if clen > 0:
+                        pct = min(100, int(total * 100 / clen))
+                        print(f"\r       {total/1024/1024:.2f} / {clen/1024/1024:.2f} MB ({pct}%)", end="", flush=True)
+                print()
+            actual_sha = hasher.hexdigest().lower()
+        except Exception as exc:
+            print(f"\n[error] download failed (existing installation untouched): {exc}")
+            print(f"[hint] Manual download: {meta['url']}")
+            return 1
+
+        if expected_sha:
+            if actual_sha != expected_sha:
+                print("[error] SHA-256 mismatch! Aborting update without modifying local files.")
+                print(f"        expected: {expected_sha}")
+                print(f"        actual  : {actual_sha}")
+                return 1
+            print(f"[ok] SHA-256 verified: {actual_sha[:16]}...")
+        else:
+            print(f"[info] downloaded SHA-256: {actual_sha[:16]}...")
+
+        extract_dir = tmp_dir / "extracted"
+        extract_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            with zipfile.ZipFile(zip_path, "r") as zf:
+                for member in zf.infolist():
+                    dest = (extract_dir / member.filename).resolve()
+                    if not str(dest).startswith(str(extract_dir.resolve())):
+                        raise RuntimeError(f"Unsafe zip entry: {member.filename}")
+                zf.extractall(extract_dir)
+        except Exception as exc:
+            print(f"[error] failed to extract zip (existing installation untouched): {exc}")
+            return 1
+
+        candidates = list(extract_dir.glob("install.py")) + list(extract_dir.glob("*/install.py"))
+        if not candidates:
+            print("[error] install.py not found in downloaded archive.")
+            return 1
+        new_installer = candidates[0]
+        cmd = [sys.executable, str(new_installer)]
+        if not with_asar:
+            cmd.append("--skip-asar")
+        if install_dir:
+            cmd.extend(["--install-dir", install_dir])
+        print(f"[step] applying {tag} in-place...")
+        res = subprocess.run(cmd)
+        if res.returncode != 0:
+            return res.returncode
+
+    print(f"\n[done] Updated to {tag}! Press Ctrl+R in Antigravity to reload.")
+    return 0
+
+
 def main():
-    ap = argparse.ArgumentParser(description="Install Antigravity Community UI & Plugin Kit")
+    ap = argparse.ArgumentParser(description="Install or update Antigravity Community UI & Plugin Kit")
     ap.add_argument("--install-dir", help="Antigravity install directory (default: auto-detect)")
     ap.add_argument("--skip-asar", action="store_true", help="Deploy assets & plugins only; skip patching app.asar")
+    ap.add_argument("--update", action="store_true", help="Download latest release, verify SHA-256, and update in-place")
+    ap.add_argument("--with-asar", action="store_true", help="With --update, also run app.asar --ensure (requires closing Antigravity)")
     ap.add_argument("--dry-run", action="store_true", help="Print planned actions without modifying any files")
     args = ap.parse_args()
+
+    if args.update:
+        return run_self_update(dry_run=args.dry_run, with_asar=args.with_asar, install_dir=args.install_dir)
 
     # 1. Deploy theme/dist + localization_dict.json
     dist_dir = KIT_ROOT / "theme" / "dist"
@@ -192,8 +350,16 @@ def main():
     if outfits_src.exists():
         copy_tree_clean(outfits_src, APP_DIR / "outfits", args.dry_run)
 
-    # 2. Deploy injector scripts
+    # 2. Deploy injector scripts + standalone updater copy
     copy_tree_clean(KIT_ROOT / "injector", INJECTOR_DIR, args.dry_run)
+    self_path = pathlib.Path(__file__).resolve()
+    if self_path != UPDATER_PATH.resolve():
+        if args.dry_run:
+            print(f"[dry-run] copy file {self_path} -> {UPDATER_PATH}")
+        else:
+            UPDATER_PATH.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(self_path, UPDATER_PATH)
+            print(f"[ok] deployed {UPDATER_PATH}")
 
     # 3. Deploy plugins
     installed_plugins = []

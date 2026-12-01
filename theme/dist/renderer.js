@@ -2976,6 +2976,7 @@ function renderControlCenterUpdateTab() {
             ? '已是最新版本（当前 v' + escHtml(KIT_VERSION) + ' · 最新 ' + escHtml(kitUpdateInfo.latestTag) + '）'
             : '当前版本 v' + escHtml(KIT_VERSION)));
 
+  const updateCmd = 'python "%USERPROFILE%\\.gemini\\antigravity\\custom_theme\\updater.py" --update';
   box.innerHTML =
     '<div class="agy-cc-row">' +
       '<div class="agy-cc-rl">' +
@@ -2987,11 +2988,18 @@ function renderControlCenterUpdateTab() {
     (hasUpd
       ? '<div class="agy-cc-row" style="flex-direction:column;align-items:stretch;gap:8px">' +
           '<div class="agy-cc-notes" style="padding:0">' + escHtml(kitUpdateInfo.notes || kitUpdateInfo.title || '') + '</div>' +
-          '<div style="display:flex;gap:8px;justify-content:flex-end">' +
+          '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">' +
+            '<button type="button" class="agy-cc-btn" id="agy-cc-copy-upd">复制一键更新命令</button>' +
             '<a class="agy-cc-btn primary" href="' + escHtml(kitUpdateInfo.url) + '" target="_blank" rel="noopener" style="text-decoration:none">前往 GitHub 下载新版</a>' +
           '</div>' +
         '</div>'
-      : '');
+      : '<div class="agy-cc-row">' +
+          '<div class="agy-cc-rl">' +
+            '<span class="agy-cc-rt">命令行一键更新（带 SHA-256 校验）</span>' +
+            '<span class="agy-cc-rs">复制后粘贴到终端或直接发给哈基米执行，无需手动下载解压</span>' +
+          '</div>' +
+          '<button type="button" class="agy-cc-btn" id="agy-cc-copy-upd">复制更新命令</button>' +
+        '</div>');
 
   const chkBtn = box.querySelector('#agy-cc-check-btn');
   if (chkBtn) {
@@ -3000,6 +3008,31 @@ function renderControlCenterUpdateTab() {
       chkBtn.disabled = true;
       await checkKitUpdate(true);
       renderControlCenterUpdateTab();
+    });
+  }
+  const copyBtn = box.querySelector('#agy-cc-copy-upd');
+  if (copyBtn) {
+    copyBtn.addEventListener('click', async () => {
+      const orig = copyBtn.textContent;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(updateCmd);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = updateCmd;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        copyBtn.textContent = '已复制 ✓';
+        window.setTimeout(() => { copyBtn.textContent = orig; }, 1800);
+      } catch (_) {
+        copyBtn.textContent = '复制失败';
+        window.setTimeout(() => { copyBtn.textContent = orig; }, 1800);
+      }
     });
   }
 }
