@@ -531,6 +531,42 @@
       color: var(--ink);
     }
 
+    .vital-sub {
+      font-size: 10px;
+      color: var(--ink-muted);
+      line-height: 1.3;
+    }
+
+    .session-title-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: -3px 0 8px;
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    .session-title-text {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--ink-secondary);
+      font-weight: 500;
+    }
+
+    .lock-chip {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 99px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    .lock-chip.hidden { display: none !important; }
+
     /* Quota Pools Ledger with Semantic Threshold Colors */
     .quota-list {
       display: flex;
@@ -805,6 +841,11 @@
           </div>
         </div>
 
+        <div class="session-title-bar">
+          <span class="session-title-text" id="sessionTitleMeta">当前会话：--</span>
+          <span class="lock-chip hidden" id="pinBadge">已锁定</span>
+        </div>
+
         <div class="ctx-headline">
           <div class="ctx-primary-num" id="ctxMainNum">
             -- <small>/ 524K</small>
@@ -819,14 +860,17 @@
           <div class="vital-item">
             <span class="vital-label">生成速率</span>
             <span class="vital-num" id="vitalSpeed">-- tok/s</span>
+            <span class="vital-sub" id="vitalSpeedSub">均速 --</span>
           </div>
           <div class="vital-item">
             <span class="vital-label">缓存命中 (总 / 新)</span>
-            <span class="vital-num" id="vitalCache">--%</span>
+            <span class="vital-num" id="vitalCache">--% / --%</span>
+            <span class="vital-sub" id="vitalCacheRead">缓存读取 --</span>
           </div>
           <div class="vital-item">
-            <span class="vital-label">本轮累计吞吐</span>
+            <span class="vital-label">累计 / 当前 Token</span>
             <span class="vital-num" id="vitalCum">--</span>
+            <span class="vital-sub" id="vitalCurTok">当前 --</span>
           </div>
         </div>
       </section>
@@ -914,17 +958,84 @@
     };
 
     const SURFACES = ["google", "claude", "nebula", "everforest", "kanagawa", "bauhaus", "dark"];
+    const RESERVED_CONV_IDS = new Set(["auto", "blank", "__blank__", "none", "null", "undefined", "invalid"]);
+    const CONV_ID_RX = /^[a-z0-9][a-z0-9_-]{3,127}$/i;
+
     const convSelect = document.getElementById("convSelect");
     const capModeBtn = document.getElementById("capModeBtn");
     const refreshBtn = document.getElementById("refreshBtn");
     const liveDot = document.getElementById("liveDot");
     const segTabs = document.getElementById("segTabs");
+    const sessionTitleMeta = document.getElementById("sessionTitleMeta");
+    const pinBadge = document.getElementById("pinBadge");
+
+    const initParams = new URLSearchParams(location.search);
+    const isEmbedded = initParams.get("embedded") === "1" || window.parent !== window;
 
     let latestData = null;
     let es = null;
     let streamActive = true;
     let hasPlayedEntrance = false;
+    let entranceRafId = 0;
     let hoveredSegKey = null;
+
+    let selectionMode = "follow"; // "follow" | "pinned"
+    let pinnedConvId = "";
+    let hostTarget = { mode: "unknown", convId: null, seq: 0 };
+    let activeStreamSeq = 0;
+    let activeGeneration = 0;
+    let lastRequestedConv = "";
+    let renderedConvKey = "";
+
+    function isValidConvId(raw) {
+      if (typeof raw !== "string") return false;
+      const s = raw.trim();
+      if (!s || s.length < 4 || s.length > 128) return false;
+      if (RESERVED_CONV_IDS.has(s.toLowerCase())) return false;
+      if (s.includes("..") || s.includes("/") || s.includes("\\")) return false;
+      return CONV_ID_RX.test(s);
+    }
+
+    function normalizeHostTarget(rawMode, rawConvId) {
+      const m = String(rawMode || "").trim().toLowerCase();
+      if (m === "blank" || m === "__blank__" || m === "none") {
+        return { mode: "blank", convId: null };
+      }
+      if (m === "explicit") {
+        if (isValidConvId(rawConvId)) {
+          return { mode: "explicit", convId: rawConvId.trim() };
+        }
+        return null;
+      }
+      if (m === "unknown" || m === "auto" || !m) {
+        return { mode: "unknown", convId: null };
+      }
+      return null;
+    }
+
+    function isTrustedHostOrigin(origin, source) {
+      if (window.parent === window || source !== window.parent) return false;
+      const o = String(origin || "");
+      if (!o) return false;
+      if (o === location.origin) return true;
+      if (o === "null") return true; // Electron file:// host posting to loopback iframe
+      if (/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::\d{1,5})?$/i.test(o)) return true;
+      if (/^(file|app|antigravity|vscode-file|vscode-webview):\/\//i.test(o)) return true;
+      return false;
+    }
+
+    function getEffectiveConvQuery() {
+      if (selectionMode === "pinned" && isValidConvId(pinnedConvId)) {
+        return pinnedConvId;
+      }
+      if (hostTarget.mode === "explicit" && isValidConvId(hostTarget.convId)) {
+        return hostTarget.convId;
+      }
+      if (hostTarget.mode === "blank") {
+        return "blank";
+      }
+      return "auto";
+    }
 
     function prefersReducedMotion() {
       return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -936,7 +1047,25 @@
       document.documentElement.setAttribute("data-surface", resolved);
     }
 
-    applySurface(new URLSearchParams(location.search).get("theme"));
+    applySurface(initParams.get("theme"));
+
+    // Initialize optional hostConv / conv URL query parameters
+    (function initSelectionFromUrl() {
+      const urlConv = initParams.get("conv");
+      const urlHostConv = initParams.get("hostConv");
+      if (urlHostConv) {
+        const low = urlHostConv.trim().toLowerCase();
+        if (low === "blank" || low === "__blank__" || low === "none") {
+          hostTarget = { mode: "blank", convId: null, seq: 0 };
+        } else if (isValidConvId(urlHostConv)) {
+          hostTarget = { mode: "explicit", convId: urlHostConv.trim(), seq: 0 };
+        }
+      }
+      if (urlConv && isValidConvId(urlConv)) {
+        selectionMode = "pinned";
+        pinnedConvId = urlConv.trim();
+      }
+    })();
 
     // Animated sliding tab switching
     document.querySelectorAll(".seg-tab").forEach((btn) => {
@@ -969,6 +1098,13 @@
 
     function escapeHtml(s) {
       return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function cancelEntranceAnimation() {
+      if (entranceRafId) {
+        try { cancelAnimationFrame(entranceRafId); } catch {}
+        entranceRafId = 0;
+      }
     }
 
     function quotaLevelClass(remaining) {
@@ -1012,7 +1148,7 @@
       }
 
       if (pools.length === 0) {
-        const activeLabel = metrics?.activeModelLabel || "Gemini";
+        const activeLabel = metrics?.activeModelLabel || "待就绪";
         container.innerHTML = `
           <div class="quota-empty">
             <div>
@@ -1060,9 +1196,10 @@
       }
     }
 
-    function animateFirstEntrance(targetCtx, capStr, targetRem) {
+    function animateFirstEntrance(targetCtx, capStr, targetRem, expectedGen) {
       if (hasPlayedEntrance || prefersReducedMotion()) return;
       hasPlayedEntrance = true;
+      cancelEntranceAnimation();
 
       // Staggered segment bar entrance (60ms per segment)
       const pieces = document.querySelectorAll("#segBarTrack .seg-piece");
@@ -1077,6 +1214,10 @@
       const start = performance.now();
       const dur = 520;
       function tick(now) {
+        if (expectedGen !== activeGeneration) {
+          entranceRafId = 0;
+          return;
+        }
         const t = Math.min(1, (now - start) / dur);
         const eased = 1 - Math.pow(1 - t, 3);
         if (mainEl && Number.isFinite(targetCtx)) {
@@ -1086,16 +1227,111 @@
           const val = (targetRem * eased).toFixed(targetRem % 1 === 0 ? 0 : 1);
           remEl.textContent = `剩余 ${val}%`;
         }
-        if (t < 1) requestAnimationFrame(tick);
+        if (t < 1) {
+          entranceRafId = requestAnimationFrame(tick);
+        } else {
+          entranceRafId = 0;
+        }
       }
-      requestAnimationFrame(tick);
+      entranceRafId = requestAnimationFrame(tick);
+    }
+
+    function updatePinBadge() {
+      if (!pinBadge) return;
+      pinBadge.classList.toggle("hidden", selectionMode !== "pinned");
+    }
+
+    function clearSessionMetricsUI(stateKind = "waiting", titleText = "", capMode = null) {
+      cancelEntranceAnimation();
+      hoveredSegKey = null;
+      hasPlayedEntrance = false;
+
+      const resolvedCap = capMode || latestData?.settings?.capMode || "compact";
+      const capLabel = resolvedCap === "physical" ? "1M" : "524K";
+      const badgeText = stateKind === "blank"
+        ? "空白对话"
+        : stateKind === "waiting"
+          ? "等待记录"
+          : stateKind === "invalid"
+            ? "会话无效"
+            : "待就绪";
+
+      const headline = stateKind === "blank"
+        ? "当前为空白对话"
+        : stateKind === "waiting"
+          ? (titleText ? `当前会话：${titleText}（等待记录）` : "当前会话：等待首条推理记录")
+          : stateKind === "invalid"
+            ? "当前会话标识无效"
+            : "当前会话：暂无记录";
+
+      const emptyRowMsg = stateKind === "blank"
+        ? "空白对话，发送首条消息后自动开始记录"
+        : stateKind === "waiting"
+          ? "等待该会话产生推理步骤记录…"
+          : "暂无步骤记录";
+
+      document.getElementById("activeModelBadge").textContent = badgeText;
+      if (sessionTitleMeta) {
+        sessionTitleMeta.textContent = headline;
+        sessionTitleMeta.title = headline;
+      }
+      updatePinBadge();
+
+      document.getElementById("ctxMainNum").innerHTML = `-- <small>/ ${capLabel}</small>`;
+      const remEl = document.getElementById("ctxRemBadge");
+      remEl.textContent = "剩余 --%";
+      remEl.className = "ctx-rem-badge";
+
+      const track = document.getElementById("segBarTrack");
+      const legend = document.getElementById("legendList");
+      if (track) {
+        track.classList.remove("has-hover");
+        track.innerHTML = "";
+      }
+      if (legend) legend.innerHTML = "";
+
+      document.getElementById("vitalSpeed").textContent = "-- tok/s";
+      const speedSub = document.getElementById("vitalSpeedSub");
+      if (speedSub) speedSub.textContent = "均速 --";
+
+      document.getElementById("vitalCache").textContent = "--% / --%";
+      const cacheReadEl = document.getElementById("vitalCacheRead");
+      if (cacheReadEl) cacheReadEl.textContent = "缓存读取 --";
+
+      document.getElementById("vitalCum").textContent = "--";
+      const curTokEl = document.getElementById("vitalCurTok");
+      if (curTokEl) curTokEl.textContent = "当前 --";
+
+      document.getElementById("turnsMeta").textContent = "0 轮 · 0 步";
+      document.getElementById("stepsTbody").innerHTML =
+        `<tr><td colspan="5" style="text-align:center;color:var(--ink-muted);padding:12px 0;">${escapeHtml(emptyRowMsg)}</td></tr>`;
     }
 
     function renderContextAndSteps(data) {
       const m = data.metrics;
-      if (!m) return;
+      const stateKind = data.conversationState || (m ? "ready" : "empty");
+      const titleDisplay = data.activeTitle || (data.activeConversationId ? data.activeConversationId.slice(0, 8) : "");
+
+      if (!m || stateKind === "blank" || stateKind === "waiting" || stateKind === "invalid") {
+        clearSessionMetricsUI(stateKind, titleDisplay, data.settings?.capMode);
+        return;
+      }
+
+      const convKey = data.activeConversationId || data.requestedConv || "auto";
+      if (convKey !== renderedConvKey) {
+        renderedConvKey = convKey;
+        hasPlayedEntrance = false;
+        cancelEntranceAnimation();
+      }
 
       document.getElementById("activeModelBadge").textContent = m.activeModelLabel || "Gemini";
+      if (sessionTitleMeta) {
+        const fullTitle = titleDisplay ? `当前会话：${titleDisplay}` : "当前会话：未命名对话";
+        sessionTitleMeta.textContent = fullTitle;
+        sessionTitleMeta.title = fullTitle;
+      }
+      updatePinBadge();
+
       const isCompact = (data.settings?.capMode || "compact") === "compact";
       capModeBtn.textContent = isCompact
         ? `压缩阈值 ${fmtTok(m.compactCap)}`
@@ -1145,7 +1381,7 @@
         if (hoveredSegKey) applySegHoverState(hoveredSegKey);
 
         if (!hasPlayedEntrance && m.latestContextTokens > 0) {
-          animateFirstEntrance(m.latestContextTokens, capStr, Number(m.remainingPct));
+          animateFirstEntrance(m.latestContextTokens, capStr, Number(m.remainingPct), activeGeneration);
         }
       } else {
         track.innerHTML = "";
@@ -1154,8 +1390,22 @@
 
       const rate = m.latestStepTokPerSec > 0 ? m.latestStepTokPerSec : m.avgTokPerSec;
       document.getElementById("vitalSpeed").textContent = (rate > 0 ? rate.toFixed(1) : "--") + " tok/s";
+      const speedSub = document.getElementById("vitalSpeedSub");
+      if (speedSub) {
+        speedSub.textContent = m.avgTokPerSec > 0 ? `均速 ${m.avgTokPerSec.toFixed(1)} tok/s` : "均速 --";
+      }
+
       document.getElementById("vitalCache").textContent = `${Math.round(m.avgCacheHitPct)}% / ${Math.round(m.latestCacheHitPct)}%`;
+      const cacheReadEl = document.getElementById("vitalCacheRead");
+      if (cacheReadEl) {
+        cacheReadEl.textContent = `缓存读取 ${fmtTok(m.totalCacheRead)}（新 ${fmtTok(m.latestCacheTokens)}）`;
+      }
+
       document.getElementById("vitalCum").textContent = fmtTok(m.cumulativeTokens);
+      const curTokEl = document.getElementById("vitalCurTok");
+      if (curTokEl) {
+        curTokEl.textContent = `当前 ${fmtTok(m.latestContextTokens)}`;
+      }
 
       document.getElementById("turnsMeta").textContent = `${m.turns} 轮 · ${m.steps} 步`;
 
@@ -1223,20 +1473,64 @@
         `).join("");
     }
 
-    function renderAll(data) {
-      if (!data) return;
-      latestData = data;
+    function syncConversationSelect(data) {
+      const targetVal = selectionMode === "pinned" && isValidConvId(pinnedConvId) ? pinnedConvId : "auto";
+      let autoLabel = "自动跟随活跃对话";
+      if (selectionMode === "follow") {
+        if (data?.conversationState === "blank" || hostTarget.mode === "blank") {
+          autoLabel = "跟随当前对话（空白对话）";
+        } else if (data?.conversationState === "waiting") {
+          const hint = data.activeTitle || (data.activeConversationId ? data.activeConversationId.slice(0, 8) : "新对话");
+          autoLabel = `跟随当前对话（等待记录 · ${hint.slice(0, 14)}）`;
+        } else {
+          const activeTitle = data?.activeTitle || (data?.activeConversationId ? data.activeConversationId.slice(0, 8) : "当前会话");
+          autoLabel = (isEmbedded ? "跟随当前对话（" : "自动跟随（") + activeTitle.slice(0, 20) + "）";
+        }
+      } else {
+        autoLabel = isEmbedded ? "切回跟随当前对话" : "切回自动跟随活跃对话";
+      }
 
-      const curVal = convSelect.value;
-      const activeTitle = data.activeTitle || (data.activeConversationId ? data.activeConversationId.slice(0, 8) : "当前会话");
-      const opts = [`<option value="auto">自动跟随（${escapeHtml(activeTitle.slice(0, 22))}）</option>`];
-      for (const c of data.conversations || []) {
+      const opts = [`<option value="auto">${escapeHtml(autoLabel)}</option>`];
+      const seen = new Set(["auto"]);
+      const list = Array.isArray(data?.conversations) ? data.conversations : [];
+      for (const c of list) {
+        if (!c || !isValidConvId(c.id) || seen.has(c.id)) continue;
+        seen.add(c.id);
         const lbl = c.title ? c.title.slice(0, 26) : c.id.slice(0, 8);
         opts.push(`<option value="${escapeHtml(c.id)}">${escapeHtml(lbl)}</option>`);
       }
-      convSelect.innerHTML = opts.join("");
-      if ([...convSelect.options].some((o) => o.value === curVal)) convSelect.value = curVal;
 
+      // Preserve older conversations outside the recent 15 list when pinned or followed
+      const extraId = targetVal !== "auto" ? targetVal : (data?.activeConversationId || "");
+      if (isValidConvId(extraId) && !seen.has(extraId)) {
+        seen.add(extraId);
+        const extraTitle = (data?.activeConversationId === extraId && data?.activeTitle)
+          ? data.activeTitle.slice(0, 24)
+          : extraId.slice(0, 10);
+        opts.push(`<option value="${escapeHtml(extraId)}">${escapeHtml(extraTitle)}（较早）</option>`);
+      }
+
+      convSelect.innerHTML = opts.join("");
+      convSelect.value = seen.has(targetVal) ? targetVal : "auto";
+      updatePinBadge();
+    }
+
+    function shouldAcceptPayload(data, expectedConv, expectedGen) {
+      if (!data || typeof data !== "object") return false;
+      if (expectedGen !== activeGeneration) return false;
+      const currentExpected = getEffectiveConvQuery();
+      if (expectedConv !== currentExpected) return false;
+      if (data.requestedConv && data.requestedConv !== currentExpected) return false;
+      if (isValidConvId(currentExpected) && data.activeConversationId && data.activeConversationId !== currentExpected) {
+        return false;
+      }
+      return true;
+    }
+
+    function renderAll(data) {
+      if (!data) return;
+      latestData = data;
+      syncConversationSelect(data);
       renderContextAndSteps(data);
       renderQuotaSection(data.quota, data.metrics);
       renderTrend7d(data.trend7d);
@@ -1247,37 +1541,111 @@
       liveDot.classList.add("offline");
     }
 
-    function connectStream() {
+    function connectStream(forceReset = false) {
+      const targetConv = getEffectiveConvQuery();
+      const targetChanged = targetConv !== lastRequestedConv;
+
+      if (targetChanged || forceReset) {
+        activeGeneration += 1;
+        renderedConvKey = "";
+        if (targetChanged) {
+          const clearKind = targetConv === "blank" ? "blank" : "waiting";
+          clearSessionMetricsUI(clearKind, "");
+        }
+      }
+
+      lastRequestedConv = targetConv;
       disconnectStream();
-      if (!streamActive) return;
-      const conv = encodeURIComponent(convSelect.value || "auto");
-      es = new EventSource(`/api/events?conv=${conv}`);
-      es.onopen = () => liveDot.classList.remove("offline");
-      es.onmessage = (evt) => {
+      if (!streamActive) {
+        syncConversationSelect(latestData);
+        return;
+      }
+
+      const myStreamSeq = ++activeStreamSeq;
+      const myGen = activeGeneration;
+      const encodedConv = encodeURIComponent(targetConv);
+      const nextEs = new EventSource(`/api/events?conv=${encodedConv}`);
+      es = nextEs;
+      nextEs.onopen = () => {
+        if (es !== nextEs || myStreamSeq !== activeStreamSeq) return;
         liveDot.classList.remove("offline");
-        try { renderAll(JSON.parse(evt.data)); } catch {}
       };
-      es.onerror = () => {
+      nextEs.onmessage = (evt) => {
+        if (es !== nextEs || myStreamSeq !== activeStreamSeq) return;
+        liveDot.classList.remove("offline");
+        try {
+          const payload = JSON.parse(evt.data);
+          if (!shouldAcceptPayload(payload, targetConv, myGen)) return;
+          renderAll(payload);
+        } catch {}
+      };
+      nextEs.onerror = () => {
+        if (es !== nextEs || myStreamSeq !== activeStreamSeq) return;
         liveDot.classList.add("offline");
       };
     }
 
+    function applyHostConversationMessage(msg) {
+      if (!msg || typeof msg !== "object") return false;
+      const incomingSeq = typeof msg.seq === "number" && Number.isFinite(msg.seq) ? msg.seq : null;
+      if (incomingSeq !== null && incomingSeq < hostTarget.seq) {
+        return false;
+      }
+      const normalized = normalizeHostTarget(msg.mode, msg.convId);
+      if (!normalized) return false;
+
+      const changed = hostTarget.mode !== normalized.mode || hostTarget.convId !== normalized.convId;
+      hostTarget = {
+        mode: normalized.mode,
+        convId: normalized.convId,
+        seq: incomingSeq !== null ? incomingSeq : hostTarget.seq
+      };
+
+      // Manual selection stays pinned; only update follow label preview
+      if (selectionMode === "pinned") {
+        syncConversationSelect(latestData);
+        return true;
+      }
+
+      const nextConv = getEffectiveConvQuery();
+      if (changed || nextConv !== lastRequestedConv) {
+        hasPlayedEntrance = false;
+        connectStream(true);
+      }
+      return true;
+    }
+
     convSelect.addEventListener("change", () => {
+      const val = String(convSelect.value || "auto").trim();
+      if (val === "auto") {
+        selectionMode = "follow";
+        pinnedConvId = "";
+      } else if (isValidConvId(val)) {
+        selectionMode = "pinned";
+        pinnedConvId = val;
+      } else {
+        return;
+      }
       hasPlayedEntrance = false;
-      connectStream();
+      updatePinBadge();
+      connectStream(true);
     });
 
     capModeBtn.addEventListener("click", async () => {
       const cur = latestData?.settings?.capMode || "compact";
       const next = cur === "compact" ? "physical" : "compact";
+      const expectedConv = getEffectiveConvQuery();
+      const expectedGen = activeGeneration;
       try {
         const res = await fetch("/api/settings", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ capMode: next, conv: convSelect.value || "auto" })
+          body: JSON.stringify({ capMode: next, conv: expectedConv })
         });
         const j = await res.json();
-        if (j?.payload) renderAll(j.payload);
+        if (j?.payload && shouldAcceptPayload(j.payload, expectedConv, expectedGen)) {
+          renderAll(j.payload);
+        }
       } catch {}
     });
 
@@ -1285,11 +1653,15 @@
       refreshBtn.classList.remove("spinning");
       void refreshBtn.offsetWidth;
       refreshBtn.classList.add("spinning");
+      const expectedConv = getEffectiveConvQuery();
+      const expectedGen = activeGeneration;
       try {
-        const conv = encodeURIComponent(convSelect.value || "auto");
+        const conv = encodeURIComponent(expectedConv);
         const res = await fetch(`/api/metrics?conv=${conv}&refresh=1`);
         const j = await res.json();
-        renderAll(j);
+        if (shouldAcceptPayload(j, expectedConv, expectedGen)) {
+          renderAll(j);
+        }
       } catch {} finally {
         setTimeout(() => refreshBtn.classList.remove("spinning"), 540);
       }
@@ -1301,25 +1673,52 @@
       window.parent.postMessage("gemini-pulse:close", "*");
     });
 
-    // Sync theme and pause/resume SSE when the host drawer opens or closes
+    // Sync theme, host conversation, and pause/resume SSE when the host drawer opens or closes
     window.addEventListener("message", (event) => {
-      if (event.source !== window.parent || !event.data || typeof event.data !== "object") return;
+      if (!isTrustedHostOrigin(event.origin, event.source)) return;
+      if (!event.data || typeof event.data !== "object") return;
       if (event.data.type === "gemini-pulse:surface") {
         applySurface(event.data.surface);
+      } else if (event.data.type === "gemini-pulse:host-conversation") {
+        applyHostConversationMessage(event.data);
       } else if (event.data.type === "gemini-pulse:active") {
         const nextActive = Boolean(event.data.active);
+        if (event.data.hostConversation) {
+          applyHostConversationMessage(event.data.hostConversation);
+        }
         if (nextActive === streamActive && (nextActive ? Boolean(es) : !es)) return;
         streamActive = nextActive;
         if (streamActive) {
           hasPlayedEntrance = false;
-          connectStream();
+          connectStream(false);
         } else {
           disconnectStream();
         }
       }
     });
 
-    connectStream();
+    window.__GEMINI_PULSE_STATE__ = {
+      getState: () => ({
+        selectionMode,
+        pinnedConvId,
+        hostTarget: { ...hostTarget },
+        effectiveConv: getEffectiveConvQuery(),
+        activeGeneration,
+        activeStreamSeq,
+        streamActive
+      }),
+      isValidConvId,
+      isTrustedHostOrigin,
+      applyHostConversationMessage
+    };
+
+    if (window.parent !== window) {
+      try {
+        window.parent.postMessage({ type: "gemini-pulse:ready" }, "*");
+      } catch {}
+    }
+
+    connectStream(false);
   </script>
 </body>
 </html>

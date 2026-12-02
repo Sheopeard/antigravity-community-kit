@@ -286,7 +286,25 @@ const CUSTOM_UI_CSS = `
   align-items: flex-end;
   justify-content: center;
   user-select: none;
-  transition: opacity 0.2s ease;
+  --hakimi-shift-x: 0px;
+  transform: translateX(calc(-50% + var(--hakimi-shift-x, 0px)));
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+}
+
+#hakimi-muse-stage.yield-hidden {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+#hakimi-muse-stage.yield-hidden #hakimi-muse-wrap,
+#hakimi-muse-stage.yield-hidden #hakimi-muse-img,
+#hakimi-muse-stage.yield-hidden #hakimi-muse-pill,
+#hakimi-muse-stage.yield-hidden #hakimi-muse-mini,
+#hakimi-muse-stage.yield-dodging #hakimi-muse-wrap,
+#hakimi-muse-stage.yield-dodging #hakimi-muse-img,
+#hakimi-muse-stage.yield-dodging #hakimi-muse-pill,
+#hakimi-muse-stage.yield-dodging #hakimi-muse-mini {
+  pointer-events: none !important;
 }
 
 #hakimi-muse-wrap {
@@ -305,7 +323,14 @@ const CUSTOM_UI_CSS = `
   cursor: pointer;
   -webkit-user-drag: none;
   transform-origin: 50% 80%;
+  border-radius: 10px;
   transition: transform 0.16s ease;
+}
+#hakimi-muse-img:focus-visible,
+#hakimi-muse-mini:focus-visible,
+#hakimi-muse-pill:focus-visible {
+  outline: 2px solid var(--gs-accent, #1a73e8);
+  outline-offset: 2px;
 }
 
 #hakimi-muse-img:hover {
@@ -340,6 +365,19 @@ const CUSTOM_UI_CSS = `
   cursor: pointer;
   font-variant-numeric: tabular-nums;
   animation: hakimi-pill-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+#hakimi-muse-stage.pill-left #hakimi-muse-pill {
+  left: auto;
+  right: calc(100% - 6px);
+}
+@media (prefers-reduced-motion: reduce) {
+  #hakimi-muse-stage,
+  #hakimi-muse-img,
+  #hakimi-muse-pill,
+  #hakimi-say {
+    transition: none !important;
+    animation: none !important;
+  }
 }
 body.theme-dark #hakimi-muse-pill {
   background: rgba(24, 30, 38, 0.94);
@@ -1527,6 +1565,228 @@ function ensureChatScrollPadding(composer) {
   }
 }
 
+const OWN_CONTROL_SEL =
+  '#hakimi-muse-stage, #hakimi-say, #agy-inline-theme-btn, #agy-theme-dial-pop, #agy-cc-backdrop, #agy-cc-modal, ' +
+  '#agy-codex-ctx-btn, #agy-codex-ctx-popover, #agy-pulse-drawer, #agy-file-ctx-menu, #agy-model-picker';
+const SCROLL_BTN_TESTID_RX = /scroll[-_ ]?(?:to[-_ ]?)?bottom|jump[-_ ]?(?:to[-_ ]?)?bottom|back[-_ ]?(?:to[-_ ]?)?bottom|go[-_ ]?(?:to[-_ ]?)?bottom|scroll[-_ ]?down|bottom[-_ ]?btn/i;
+const SCROLL_BTN_TEXT_RX = /scroll\s*to\s*bottom|jump\s*to\s*(?:bottom|latest)|back\s*to\s*bottom|go\s*to\s*bottom|scroll\s*down|回到底部|滚动到底部|跳到底部|跳至底部|返回底部|直达底部|最新消息/i;
+const SCROLL_BTN_EXCLUDE_ANCESTOR_SEL =
+  OWN_CONTROL_SEL + ', [role="navigation"], [data-testid="title-menu-bar"], [role="dialog"], [role="menu"], [role="listbox"]';
+const SCROLL_BTN_GEOM_EXCLUDE_SEL =
+  '[data-testid="planner-response-text"], [data-quotable="true"], .markdown-body, pre, code, table, form';
+
+let museDodgeTimer = 0;
+let museScrollRaf = 0;
+let museScrollSettleTimer = 0;
+let lastMuseShiftX = 0;
+let lastShiftedScrollEl = null;
+let lastScrollBtnShiftX = 0;
+
+function clearScrollBtnShift() {
+  if (lastShiftedScrollEl) {
+    try {
+      lastShiftedScrollEl.style.removeProperty('translate');
+      lastShiftedScrollEl.removeAttribute('data-agy-scroll-shifted');
+    } catch (_) {}
+    lastShiftedScrollEl = null;
+    lastScrollBtnShiftX = 0;
+  }
+}
+
+function applyScrollBtnShift(el, shiftPx) {
+  if (lastShiftedScrollEl && lastShiftedScrollEl !== el) {
+    clearScrollBtnShift();
+  }
+  if (!el || !shiftPx) {
+    clearScrollBtnShift();
+    return;
+  }
+  lastShiftedScrollEl = el;
+  lastScrollBtnShiftX = shiftPx;
+  try {
+    el.style.setProperty('translate', shiftPx + 'px 0');
+    el.setAttribute('data-agy-scroll-shifted', String(shiftPx));
+  } catch (_) {}
+}
+
+function isReducedMotionPreferred() {
+  try {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  } catch (_) {
+    return false;
+  }
+}
+
+function isInteractiveElementVisible(el, viewportW, viewportH) {
+  if (!el || el.nodeType !== 1) return null;
+  if (el.disabled || el.getAttribute('aria-disabled') === 'true' || el.getAttribute('aria-hidden') === 'true') return null;
+  if (el.hidden) return null;
+  const r = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+  if (!r || r.width < 16 || r.height < 16) return null;
+  if (r.bottom <= 0 || r.top >= viewportH || r.right <= 0 || r.left >= viewportW) return null;
+
+  let cur = el;
+  for (let depth = 0; depth < 6 && cur && cur !== document.body && cur !== document.documentElement; depth++) {
+    if (cur.hidden || cur.getAttribute('aria-hidden') === 'true') return null;
+    let cs = null;
+    try { cs = window.getComputedStyle(cur); } catch (_) {}
+    if (cs) {
+      if (cs.display === 'none' || cs.visibility === 'hidden') return null;
+      const op = parseFloat(cs.opacity);
+      if (Number.isFinite(op) && op <= 0.05) return null;
+      if (depth === 0 && cs.pointerEvents === 'none') return null;
+    }
+    cur = cur.parentElement;
+  }
+  return r;
+}
+
+function hasFloatingAnchorStyle(el) {
+  let cur = el;
+  for (let depth = 0; depth < 8 && cur && cur !== document.body; depth++) {
+    let cs = null;
+    try { cs = window.getComputedStyle(cur); } catch (_) {}
+    if (cs && (cs.position === 'fixed' || cs.position === 'absolute' || cs.position === 'sticky')) {
+      return true;
+    }
+    cur = cur.parentElement;
+  }
+  return false;
+}
+
+function findScrollToBottomButton(composer, composerRect) {
+  if (!composer || !composerRect) return null;
+  const vw = window.innerWidth || 1280;
+  const vh = window.innerHeight || 800;
+  const searchRoot = composer.closest('main') || (composer.parentElement && composer.parentElement.parentElement) || document.body;
+  if (!searchRoot || typeof searchRoot.querySelectorAll !== 'function') return null;
+
+  const buttons = searchRoot.querySelectorAll('button, [role="button"]');
+  const composerCenterX = composerRect.left + composerRect.width / 2;
+  let semanticBest = null;
+  let semanticDist = Infinity;
+  let geomBest = null;
+  let geomDist = Infinity;
+
+  for (let i = 0; i < buttons.length; i++) {
+    const el = buttons[i];
+    if (!el || (el.closest && el.closest(SCROLL_BTN_EXCLUDE_ANCESTOR_SEL))) continue;
+    const rect = isInteractiveElementVisible(el, vw, vh);
+    if (!rect) continue;
+    // Exclude buttons inside the composer body itself, but allow floating scroll-to-bottom buttons anchored above composer top edge
+    if (el.closest && el.closest('.surface-composer') && rect.top >= composerRect.top - 4) continue;
+    if (rect.width > 260 || rect.height > 96) continue;
+    if (rect.right < composerRect.left - 24 || rect.left > composerRect.right + 24) continue;
+
+    const testId = String(el.getAttribute('data-testid') || '');
+    const aria = String(el.getAttribute('aria-label') || '');
+    const title = String(el.getAttribute('title') || '');
+    const txt = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+    const isSemantic =
+      SCROLL_BTN_TESTID_RX.test(testId) ||
+      SCROLL_BTN_TEXT_RX.test(aria) ||
+      SCROLL_BTN_TEXT_RX.test(title) ||
+      (txt.length > 0 && txt.length <= 24 && SCROLL_BTN_TEXT_RX.test(txt));
+
+    const cx = rect.left + rect.width / 2;
+    const dist = Math.abs(cx - composerCenterX);
+
+    if (isSemantic) {
+      if (rect.bottom <= composerRect.top + 28 && rect.top >= Math.max(0, composerRect.top - 200)) {
+        if (dist < semanticDist) {
+          semanticDist = dist;
+          semanticBest = { el, rect, reason: 'semantic' };
+        }
+      }
+      continue;
+    }
+
+    // Strict geometric fallback: only compact floating icon buttons centered just above composer
+    if (el.closest && el.closest(SCROLL_BTN_GEOM_EXCLUDE_SEL)) continue;
+    if (rect.width < 24 || rect.width > 140 || rect.height < 24 || rect.height > 56) continue;
+    if (rect.bottom > composerRect.top + 14 || rect.top < composerRect.top - 110) continue;
+    if (dist > Math.max(96, composerRect.width * 0.28)) continue;
+    if (txt.length > 12) continue;
+    const hasIcon = !!(el.querySelector && el.querySelector('svg'));
+    if (!hasIcon) continue;
+    if (!hasFloatingAnchorStyle(el)) continue;
+
+    if (dist < geomDist) {
+      geomDist = dist;
+      geomBest = { el, rect, reason: 'geometry' };
+    }
+  }
+
+  return semanticBest || geomBest;
+}
+
+function computeMuseAvoidanceLayout(params) {
+  const cr = params.composerRect;
+  const vw = params.viewportWidth;
+  const stageW = params.stageWidth;
+  const stageH = params.stageHeight;
+  const overhang = params.overhang;
+  const scrollRect = params.scrollBtnRect || null;
+  const pillVisible = !!params.pillVisible;
+  const gap = 12;
+
+  const baseCenterX = Math.round(cr.left + cr.width / 2);
+  if (!scrollRect) {
+    return { shiftX: 0, side: 'center', yieldHidden: false, pillLeft: false };
+  }
+
+  const stageBottom = cr.top + overhang;
+  const stageTop = stageBottom - stageH;
+  const verticalOverlap = !(stageBottom + 6 < scrollRect.top || stageTop - 6 > scrollRect.bottom);
+  const baseLeft = baseCenterX - stageW / 2;
+  const baseRight = baseCenterX + stageW / 2;
+  const horizontalOverlap = !(baseRight + gap <= scrollRect.left || baseLeft - gap >= scrollRect.right);
+
+  if (!verticalOverlap || !horizontalOverlap) {
+    return { shiftX: 0, side: 'center', yieldHidden: false, pillLeft: false };
+  }
+
+  const minLeft = Math.max(10, cr.left + 8);
+  const maxRight = Math.min(vw - 10, cr.right - 8);
+
+  const rightCenterX = Math.ceil(scrollRect.right + gap + stageW / 2);
+  const rightFits = rightCenterX + stageW / 2 <= maxRight;
+
+  const leftCenterX = Math.floor(scrollRect.left - gap - stageW / 2);
+  const leftFits = leftCenterX - stageW / 2 >= minLeft;
+
+  if (!rightFits && !leftFits) {
+    return { shiftX: 0, side: 'hidden', yieldHidden: true, pillLeft: false };
+  }
+
+  if (rightFits && leftFits) {
+    const rightDist = Math.abs(rightCenterX - baseCenterX);
+    const leftDist = Math.abs(leftCenterX - baseCenterX);
+    if (pillVisible || rightDist <= leftDist) {
+      return { shiftX: rightCenterX - baseCenterX, side: 'right', yieldHidden: false, pillLeft: false };
+    }
+    return { shiftX: leftCenterX - baseCenterX, side: 'left', yieldHidden: false, pillLeft: pillVisible };
+  }
+
+  if (rightFits) {
+    return { shiftX: rightCenterX - baseCenterX, side: 'right', yieldHidden: false, pillLeft: false };
+  }
+  return { shiftX: leftCenterX - baseCenterX, side: 'left', yieldHidden: false, pillLeft: pillVisible };
+}
+
+function scheduleMuseAvoidanceCheck() {
+  if (museScrollRaf) return;
+  const run = () => {
+    museScrollRaf = 0;
+    layoutMuseStage();
+  };
+  if (typeof window.requestAnimationFrame === 'function') {
+    museScrollRaf = window.requestAnimationFrame(run);
+  } else {
+    museScrollRaf = window.setTimeout(run, 16);
+  }
+}
+
 function layoutMuseStage() {
   if (!stageEl) return;
   const composer = document.querySelector('.surface-composer');
@@ -1534,6 +1794,10 @@ function layoutMuseStage() {
     if (lastMuseLayoutKey !== 'hidden') {
       lastMuseLayoutKey = 'hidden';
       stageEl.style.display = 'none';
+      stageEl.classList.remove('yield-hidden', 'yield-dodging', 'pill-left');
+      stageEl.inert = false;
+      stageEl.removeAttribute('aria-hidden');
+      lastMuseShiftX = 0;
     }
     return;
   }
@@ -1542,6 +1806,10 @@ function layoutMuseStage() {
     if (lastMuseLayoutKey !== 'hidden') {
       lastMuseLayoutKey = 'hidden';
       stageEl.style.display = 'none';
+      stageEl.classList.remove('yield-hidden', 'yield-dodging', 'pill-left');
+      stageEl.inert = false;
+      stageEl.removeAttribute('aria-hidden');
+      lastMuseShiftX = 0;
     }
     return;
   }
@@ -1550,13 +1818,62 @@ function layoutMuseStage() {
   const isCollapsed = stageEl.classList.contains('collapsed');
   const imgH = window.innerHeight < 660 ? 76 : 90;
   const imgW = Math.round(imgH * (560 / 460));
+  const stageW = isCollapsed ? 84 : imgW;
+  const stageH = isCollapsed ? 30 : imgH;
   const overhang = isCollapsed ? 0 : Math.round(imgH * 0.20 - 1);
   const bottomPx = Math.round(window.innerHeight - cr.top - overhang);
   const centerX = Math.round(cr.left + cr.width / 2);
 
-  const layoutKey = centerX + ',' + bottomPx + ',' + imgW + ',' + imgH + ',' + (isCollapsed ? 1 : 0);
+  clearScrollBtnShift();
+  const scrollHit = findScrollToBottomButton(composer, cr);
+  const pillVisible = !isCollapsed && !!(pillEl && pillEl.classList.contains('show'));
+  const isDetachedToDesktop = false;
+
+  let effectiveScrollRect = scrollHit ? scrollHit.rect : null;
+  let nextScrollShiftX = 0;
+  if (scrollHit && !isCollapsed && !isDetachedToDesktop) {
+    const naturalLeft = scrollHit.rect.left;
+    const naturalRight = scrollHit.rect.right;
+    const museHalfW = stageW / 2;
+    const desiredBtnRight = centerX - museHalfW - 14;
+    const neededShift = Math.floor(desiredBtnRight - naturalRight);
+    const fitsOnLeft = (naturalLeft + Math.min(0, neededShift)) >= Math.max(cr.left + 8, 12);
+    const overlapsCenter = naturalLeft < centerX + museHalfW + 10 && naturalRight > centerX - museHalfW - 10;
+    if (overlapsCenter && fitsOnLeft && cr.width >= stageW + scrollHit.rect.width * 2 + 96) {
+      // Keep Hakimi centered (status pill lives on her right) and slide the scroll-to-bottom button to her left
+      nextScrollShiftX = Math.min(0, neededShift);
+      effectiveScrollRect = null;
+    } else if (!overlapsCenter) {
+      effectiveScrollRect = null;
+    }
+  }
+
+  if (scrollHit && nextScrollShiftX !== 0) {
+    applyScrollBtnShift(scrollHit.el, nextScrollShiftX);
+  }
+
+  const avoid = computeMuseAvoidanceLayout({
+    composerRect: cr,
+    viewportWidth: window.innerWidth || 1280,
+    viewportHeight: window.innerHeight || 800,
+    stageWidth: stageW,
+    stageHeight: stageH,
+    overhang,
+    isCollapsed,
+    scrollBtnRect: effectiveScrollRect,
+    pillVisible
+  });
+
+  const shiftX = avoid.yieldHidden ? 0 : avoid.shiftX;
+  const layoutKey =
+    centerX + ',' + bottomPx + ',' + imgW + ',' + imgH + ',' +
+    (isCollapsed ? 1 : 0) + ',' + shiftX + ',' + (avoid.yieldHidden ? 1 : 0) + ',' + (avoid.pillLeft ? 1 : 0);
+
   if (layoutKey !== lastMuseLayoutKey) {
+    const startedDodging = !avoid.yieldHidden && shiftX !== 0 && shiftX !== lastMuseShiftX && !isReducedMotionPreferred();
     lastMuseLayoutKey = layoutKey;
+    lastMuseShiftX = shiftX;
+
     stageEl.style.display = 'flex';
     if (imgEl) {
       imgEl.style.width = imgW + 'px';
@@ -1564,8 +1881,33 @@ function layoutMuseStage() {
     }
     stageEl.style.left = centerX + 'px';
     stageEl.style.bottom = bottomPx + 'px';
-    stageEl.style.transform = 'translateX(-50%)';
-    if (sayEl && sayEl.style.display !== 'none') placeSayBubble();
+    stageEl.style.setProperty('--hakimi-shift-x', shiftX + 'px');
+    stageEl.style.transform = 'translateX(calc(-50% + ' + shiftX + 'px))';
+
+    stageEl.classList.toggle('pill-left', !!avoid.pillLeft);
+    stageEl.classList.toggle('yield-hidden', !!avoid.yieldHidden);
+    stageEl.inert = !!avoid.yieldHidden;
+    if (avoid.yieldHidden) {
+      stageEl.setAttribute('aria-hidden', 'true');
+      if (sayEl) sayEl.style.display = 'none';
+      if (museDodgeTimer) { window.clearTimeout(museDodgeTimer); museDodgeTimer = 0; }
+      stageEl.classList.remove('yield-dodging');
+    } else {
+      stageEl.removeAttribute('aria-hidden');
+      if (startedDodging) {
+        // Release pointer hit area immediately so scroll-to-bottom button is clickable at 0ms
+        stageEl.classList.add('yield-dodging');
+        if (museDodgeTimer) window.clearTimeout(museDodgeTimer);
+        museDodgeTimer = window.setTimeout(() => {
+          museDodgeTimer = 0;
+          if (stageEl) stageEl.classList.remove('yield-dodging');
+        }, 210);
+      } else if (shiftX === 0) {
+        if (museDodgeTimer) { window.clearTimeout(museDodgeTimer); museDodgeTimer = 0; }
+        stageEl.classList.remove('yield-dodging');
+      }
+      if (sayEl && sayEl.style.display !== 'none') placeSayBubble();
+    }
   }
 }
 
@@ -1623,31 +1965,52 @@ function mountMuseHakimi() {
   imgEl.id = 'hakimi-muse-img';
   imgEl.alt = '哈基米';
   imgEl.draggable = false;
+  imgEl.tabIndex = 0;
+  imgEl.setAttribute('role', 'button');
+  imgEl.setAttribute('aria-label', '哈基米桌宠：点击对话，双击打盹，右键折叠');
   imgEl.src = POSES.idle;
   imgEl.title = '左键对话 · 双击打盹 · 右键折叠为迷你徽标';
 
   pillEl = document.createElement('div');
   pillEl.id = 'hakimi-muse-pill';
+  pillEl.tabIndex = 0;
+  pillEl.setAttribute('role', 'button');
   pillEl.title = '点击查看实时模型额度与上下文';
   pillEl.innerHTML = '<span class="muse-pulse-dot"></span><span class="muse-pill-txt">正在构思…</span>';
   pillTextEl = pillEl.querySelector('.muse-pill-txt');
-  pillEl.addEventListener('click', (e) => {
+  const openPulseFromPill = (e) => {
     e.stopPropagation();
     togglePulseSidePanel();
+  };
+  pillEl.addEventListener('click', openPulseFromPill);
+  pillEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openPulseFromPill(e);
+    }
   });
 
   const mini = document.createElement('div');
   mini.id = 'hakimi-muse-mini';
+  mini.tabIndex = 0;
+  mini.setAttribute('role', 'button');
   mini.title = '点击展开哈基米工作台';
   mini.innerHTML = '<span style="color:var(--gs-accent,#1a73e8)">✦</span><span>哈基米</span>';
-  mini.addEventListener('click', (e) => {
+  const expandFromMini = (e) => {
     e.stopPropagation();
     stageEl.classList.remove('collapsed');
     try { localStorage.setItem(MUSE_COLLAPSED_STORE, '0'); } catch (_) {}
     layoutMuseStage();
+  };
+  mini.addEventListener('click', expandFromMini);
+  mini.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      expandFromMini(e);
+    }
   });
 
-  imgEl.addEventListener('click', (e) => {
+  const speakWithMuse = (e) => {
     e.stopPropagation();
     const pool = currentMode === 'laptop' ? LAPTOP_LINES
       : currentMode === 'write' ? WRITE_LINES
@@ -1655,6 +2018,13 @@ function mountMuseHakimi() {
       : currentMode === 'sleepy' ? SLEEPY_LINES
       : IDLE_LINES;
     say(pool[Math.floor(Math.random() * pool.length)]);
+  };
+  imgEl.addEventListener('click', speakWithMuse);
+  imgEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      speakWithMuse(e);
+    }
   });
 
   imgEl.addEventListener('dblclick', (e) => {
@@ -1703,6 +2073,16 @@ function mountMuseHakimi() {
       layoutMuseStage();
       positionCodexPopover();
     });
+    document.addEventListener('scroll', (ev) => {
+      const t = ev.target;
+      if (t instanceof Element && t.closest(OWN_CONTROL_SEL)) return;
+      scheduleMuseAvoidanceCheck();
+      if (museScrollSettleTimer) window.clearTimeout(museScrollSettleTimer);
+      museScrollSettleTimer = window.setTimeout(() => {
+        museScrollSettleTimer = 0;
+        layoutMuseStage();
+      }, 160);
+    }, true);
   }
 }
 
@@ -1797,6 +2177,13 @@ function ensurePulseSideDrawer() {
     '<iframe id="agy-pulse-iframe" title="Gemini Pulse"></iframe>';
 
   drawer.querySelector('.pulse-close').addEventListener('click', () => closePulseViews(true));
+  const frame = drawer.querySelector('#agy-pulse-iframe');
+  if (frame) {
+    frame.addEventListener('load', () => {
+      syncPulseDrawerSurface();
+      pushHostConversationToPulseFrame(true);
+    });
+  }
 
   document.body.appendChild(drawer);
   return drawer;
@@ -1808,6 +2195,219 @@ function notifyPulseFrame(msg) {
   try {
     frame.contentWindow.postMessage(msg, new URL(frame.src).origin);
   } catch (_) {}
+}
+
+// Per-window explicit host conversation tracking (never inferred from previous telemetry)
+const HOST_CONV_UUID_RX = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+const HOST_CONV_ID_SAFE_RX = /^[a-z0-9][a-z0-9_-]{3,127}$/i;
+const HOST_CONV_RESERVED = new Set(['auto', 'blank', '__blank__', 'none', 'null', 'undefined', 'new', 'home', 'settings', 'plugins', 'invalid']);
+const HOST_CONV_ROUTE_SEG_RX = /(?:^|\/|#\/?)(?:conversations?|chats?|sessions?|threads?|c)\/([a-z0-9][a-z0-9_-]{3,127})(?:[/?#]|$)/i;
+const HOST_CONV_BLANK_ROUTE_RX = /(?:^|\/|#\/?)(?:(?:conversations?|chats?|sessions?|threads?)\/)?new(?:[/?#]|$)/i;
+const HOST_CONV_NON_CHAT_ROUTE_RX = /(?:^|\/|#\/?)(?:settings|plugins|extensions|account|billing|login|auth)(?:\/|$)/i;
+
+let hostConvState = { mode: 'unknown', convId: null, source: 'init' };
+let hostConvSeq = 0;
+let telemetryStreamGen = 0;
+let telemetryStreamConv = '';
+
+function normalizeHostConversationId(raw) {
+  if (typeof raw !== 'string') return '';
+  const s = raw.trim();
+  if (!s || s.length < 4 || s.length > 128) return '';
+  if (HOST_CONV_RESERVED.has(s.toLowerCase())) return '';
+  if (s.includes('..') || s.includes('/') || s.includes('\\')) return '';
+  return HOST_CONV_ID_SAFE_RX.test(s) ? s : '';
+}
+
+function extractConvIdFromElement(el) {
+  if (!el || el.nodeType !== 1) return '';
+  const attrs = ['data-conversation-id', 'data-active-conversation-id', 'data-conv-id', 'data-chat-id', 'data-thread-id', 'data-session-id'];
+  for (let i = 0; i < attrs.length; i++) {
+    const v = normalizeHostConversationId(el.getAttribute(attrs[i]) || '');
+    if (v) return v;
+  }
+  const href = el.getAttribute('href') || (el.querySelector && el.querySelector('a[href]')?.getAttribute('href')) || '';
+  if (href) {
+    const sm = href.match(HOST_CONV_ROUTE_SEG_RX);
+    if (sm && normalizeHostConversationId(sm[1])) return normalizeHostConversationId(sm[1]);
+    const um = href.match(HOST_CONV_UUID_RX);
+    if (um && normalizeHostConversationId(um[0])) return normalizeHostConversationId(um[0]);
+  }
+  const dataId = el.getAttribute('data-id') || '';
+  if (HOST_CONV_UUID_RX.test(dataId)) {
+    const um = dataId.match(HOST_CONV_UUID_RX);
+    if (um && normalizeHostConversationId(um[0])) return normalizeHostConversationId(um[0]);
+  }
+  return '';
+}
+
+function resolveHostConversationState(doc, loc) {
+  const d = doc || document;
+  const l = loc || window.location;
+  const pathname = String((l && l.pathname) || '');
+  const search = String((l && l.search) || '');
+  const hash = String((l && l.hash) || '');
+
+  // 1. Confirmed route query parameters
+  try {
+    const sp = new URLSearchParams(search);
+    const queryKeys = ['conversationId', 'conversation', 'convId', 'conv', 'chatId', 'sessionId', 'threadId'];
+    for (let i = 0; i < queryKeys.length; i++) {
+      const val = sp.get(queryKeys[i]);
+      if (!val) continue;
+      if (/^(?:blank|new|none)$/i.test(val.trim())) {
+        return { mode: 'blank', convId: null, source: 'route-query-blank' };
+      }
+      const id = normalizeHostConversationId(val);
+      if (id) return { mode: 'explicit', convId: id, source: 'route-query' };
+    }
+    if (sp.get('new') === '1' || sp.get('newChat') === '1' || sp.get('blank') === '1') {
+      return { mode: 'blank', convId: null, source: 'route-query-blank' };
+    }
+  } catch (_) {}
+
+  // 2. Confirmed route path or hash segments
+  const routeText = pathname + (hash ? (hash.startsWith('#') ? hash : '#' + hash) : '');
+  if (!HOST_CONV_NON_CHAT_ROUTE_RX.test(routeText)) {
+    const segMatch = routeText.match(HOST_CONV_ROUTE_SEG_RX);
+    if (segMatch) {
+      const id = normalizeHostConversationId(segMatch[1]);
+      if (id) return { mode: 'explicit', convId: id, source: 'route-path' };
+    }
+    if (HOST_CONV_BLANK_ROUTE_RX.test(routeText)) {
+      return { mode: 'blank', convId: null, source: 'route-blank' };
+    }
+  }
+
+  // 3. Reliable host DOM selected conversation markers (excluding our own injected widgets)
+  if (d && typeof d.querySelectorAll === 'function') {
+    const explicitRoots = d.querySelectorAll(
+      'main[data-conversation-id], main[data-chat-id], main[data-thread-id], [data-active-conversation-id]'
+    );
+    for (let i = 0; i < explicitRoots.length; i++) {
+      const el = explicitRoots[i];
+      if (!el || (el.closest && el.closest(OWN_CONTROL_SEL))) continue;
+      if (el.closest && el.closest('[role="navigation"]')) continue;
+      const id = extractConvIdFromElement(el);
+      if (id) return { mode: 'explicit', convId: id, source: 'dom-container' };
+    }
+
+    const selectedNodes = d.querySelectorAll(
+      '[role="navigation"] [aria-current="page"], [role="navigation"] [aria-current="true"], [role="navigation"] [aria-selected="true"], ' +
+      '[role="navigation"] [data-active="true"], [role="navigation"] [data-selected="true"], [role="navigation"] [data-state="active"]'
+    );
+    for (let i = 0; i < selectedNodes.length; i++) {
+      const el = selectedNodes[i];
+      if (!el || (el.closest && el.closest(OWN_CONTROL_SEL))) continue;
+      const id = extractConvIdFromElement(el);
+      if (id) return { mode: 'explicit', convId: id, source: 'dom-nav-selected' };
+    }
+
+    // 4. Explicit blank conversation state in host DOM
+    const blankMarker = d.querySelector(
+      '[data-conversation-state="blank"], [data-conversation-state="empty"], [data-new-conversation="true"], [data-testid="empty-conversation"], [data-testid="new-chat-empty-state"]'
+    );
+    if (blankMarker && !(blankMarker.closest && blankMarker.closest(OWN_CONTROL_SEL))) {
+      return { mode: 'blank', convId: null, source: 'dom-blank-marker' };
+    }
+
+    const composer = d.querySelector('.surface-composer');
+    if (composer) {
+      const mainArea = composer.closest('main') || d.querySelector('main') || d.body;
+      const hasNavSelection = selectedNodes.length > 0;
+      const hasChatMsg = !!(mainArea && mainArea.querySelector(
+        '[data-testid="planner-response-text"], [data-testid*="user-message"], [data-testid*="assistant-message"], [data-message-id], [data-quotable="true"]'
+      ));
+      if (!hasNavSelection && !hasChatMsg) {
+        return { mode: 'blank', convId: null, source: 'dom-empty-chat' };
+      }
+    }
+  }
+
+  return { mode: 'unknown', convId: null, source: 'none' };
+}
+
+function getHostConvQueryParam(state) {
+  const st = state || hostConvState;
+  if (st.mode === 'explicit' && st.convId) return st.convId;
+  if (st.mode === 'blank') return 'blank';
+  return 'auto';
+}
+
+function buildHostConversationMessage() {
+  return {
+    type: 'gemini-pulse:host-conversation',
+    seq: hostConvSeq,
+    mode: hostConvState.mode,
+    convId: hostConvState.convId
+  };
+}
+
+function pushHostConversationToPulseFrame(force = false) {
+  const frame = document.getElementById('agy-pulse-iframe');
+  if (!frame || !frame.src || !frame.contentWindow) return;
+  const drawer = document.getElementById('agy-pulse-drawer');
+  if (!force && (!drawer || !drawer.classList.contains('open'))) return;
+  notifyPulseFrame(buildHostConversationMessage());
+}
+
+function syncHostConversation(forcePush = false) {
+  const next = resolveHostConversationState(document, window.location);
+  const changed = next.mode !== hostConvState.mode || next.convId !== hostConvState.convId;
+  if (changed) {
+    hostConvSeq += 1;
+    hostConvState = next;
+    // Immediately clear stale ring/popover values when switching to blank or another conversation
+    clearCodexRingUI(next.mode === 'blank' ? 'blank' : 'waiting');
+    if (window.__agyTelemetryStarted) {
+      connectTelemetryStream();
+    }
+    pushHostConversationToPulseFrame(true);
+  } else if (forcePush) {
+    pushHostConversationToPulseFrame(true);
+  }
+  return hostConvState;
+}
+
+function bindHostConversationTracking() {
+  if (window.__AGY_CONV_TRACK_BOUND__) return;
+  window.__AGY_CONV_TRACK_BOUND__ = true;
+
+  const scheduleCheck = () => {
+    window.setTimeout(() => syncHostConversation(false), 0);
+  };
+
+  try {
+    if (window.history && !window.__AGY_HISTORY_HOOKED__) {
+      window.__AGY_HISTORY_HOOKED__ = true;
+      const origPush = window.history.pushState;
+      const origReplace = window.history.replaceState;
+      if (typeof origPush === 'function') {
+        window.history.pushState = function() {
+          const ret = origPush.apply(this, arguments);
+          scheduleCheck();
+          return ret;
+        };
+      }
+      if (typeof origReplace === 'function') {
+        window.history.replaceState = function() {
+          const ret = origReplace.apply(this, arguments);
+          scheduleCheck();
+          return ret;
+        };
+      }
+    }
+  } catch (_) {}
+
+  window.addEventListener('popstate', () => syncHostConversation(false));
+  window.addEventListener('hashchange', () => syncHostConversation(false));
+  document.addEventListener('click', (event) => {
+    const t = event.target;
+    if (!(t instanceof Element) || t.closest(OWN_CONTROL_SEL)) return;
+    if (t.closest('[role="navigation"], [data-testid*="new-chat"], [data-testid*="new-conversation"]')) {
+      window.setTimeout(() => syncHostConversation(false), 30);
+    }
+  }, true);
 }
 
 function closePulseViews(restoreFocus = false) {
@@ -1845,10 +2445,17 @@ document.addEventListener('keydown', (event) => {
   }
 }, true);
 window.addEventListener('message', (event) => {
-  if (event.data !== 'gemini-pulse:close') return;
   const frame = document.getElementById('agy-pulse-iframe');
-  if (frame?.src && event.source === frame.contentWindow && event.origin === new URL(frame.src).origin) {
+  if (!frame || !frame.src || event.source !== frame.contentWindow) return;
+  let expectedOrigin = '';
+  try { expectedOrigin = new URL(frame.src).origin; } catch (_) { return; }
+  if (event.origin !== expectedOrigin) return;
+  if (event.data === 'gemini-pulse:close') {
     closePulseViews(true);
+  } else if (event.data && typeof event.data === 'object' && event.data.type === 'gemini-pulse:ready') {
+    syncHostConversation(false);
+    syncPulseDrawerSurface();
+    pushHostConversationToPulseFrame(true);
   }
 });
 
@@ -1864,18 +2471,24 @@ function togglePulseSidePanel() {
     say('额度服务尚未就绪，请稍候或重启客户端生效', 2400);
     return;
   }
+  syncHostConversation(false);
   const surf = getEffectiveSurfaceForPulse();
+  const hostConvParam = getHostConvQueryParam();
   const frame = drawer.querySelector('iframe');
   if (!frame.src || frame.dataset.port !== String(port)) {
     frame.dataset.surf = surf;
     frame.dataset.port = String(port);
-    frame.src = 'http://127.0.0.1:' + port + '/?theme=' + surf;
+    frame.src = 'http://127.0.0.1:' + port + '/?theme=' + encodeURIComponent(surf) + '&embedded=1&hostConv=' + encodeURIComponent(hostConvParam);
   } else {
     if (frame.dataset.surf !== surf) {
       frame.dataset.surf = surf;
       notifyPulseFrame({ type: 'gemini-pulse:surface', surface: surf });
     }
-    notifyPulseFrame({ type: 'gemini-pulse:active', active: true });
+    notifyPulseFrame({
+      type: 'gemini-pulse:active',
+      active: true,
+      hostConversation: buildHostConversationMessage()
+    });
   }
   drawer.inert = false;
   drawer.classList.add('open');
@@ -1954,10 +2567,15 @@ function renderCodexPopoverContent(payload) {
   const pop = document.getElementById('agy-codex-ctx-content');
   if (!pop) return;
   const m = payload && payload.metrics;
+  const convState = (payload && payload.conversationState) || (hostConvState.mode === 'blank' ? 'blank' : 'waiting');
   if (!m) {
+    const badge = convState === 'blank' ? '空白对话' : (convState === 'waiting' ? '等待记录' : '待就绪');
+    const msg = convState === 'blank'
+      ? '当前为空白对话，发送首条消息后即可实时统计上下文构成与模型配额。'
+      : '等待当前对话写入首条推理记录后即可实时统计上下文构成与模型配额。';
     pop.innerHTML =
-      '<div class="cpop-head"><div class="cpop-title-wrap"><span class="cpop-title">上下文与配额</span><span class="cpop-badge">待就绪</span></div></div>' +
-      '<div style="color:var(--gs-ink-2);font-size:11.5px;padding:4px 0 2px;">发送首条消息后即可实时统计上下文构成与模型配额。</div>' +
+      '<div class="cpop-head"><div class="cpop-title-wrap"><span class="cpop-title">上下文与配额</span><span class="cpop-badge">' + badge + '</span></div></div>' +
+      '<div style="color:var(--gs-ink-2);font-size:11.5px;padding:4px 0 2px;">' + msg + '</div>' +
       '<button type="button" class="cpop-foot-link" id="cpopOpenSideBtn"><span>展开侧栏完整明细</span><span>→</span></button>';
   } else {
     const usedPct = Math.max(0, Math.min(100, Number(m.contextPct || 0)));
@@ -2020,24 +2638,61 @@ function renderCodexPopoverContent(payload) {
   }
 }
 
-function updateTelemetryUI(payload) {
+function clearCodexRingUI(stateKind) {
+  const prevQuota = window.__agyLastTelemetry && window.__agyLastTelemetry.quota ? window.__agyLastTelemetry.quota : null;
+  window.__agyLastTelemetry = {
+    requestedConv: getHostConvQueryParam(),
+    conversationState: stateKind || 'waiting',
+    activeConversationId: hostConvState.convId || null,
+    activeTitle: '',
+    quota: prevQuota,
+    metrics: null
+  };
+  const btn = document.getElementById('agy-codex-ctx-btn');
+  if (btn) {
+    const fg = btn.querySelector('.codex-ring-fg');
+    const lbl = btn.querySelector('.codex-ctx-pct');
+    if (fg) fg.setAttribute('stroke-dashoffset', '33.93');
+    if (lbl && lbl.textContent !== '--%') lbl.textContent = '--%';
+    btn.setAttribute('data-level', 'normal');
+  }
+  const pop = document.getElementById('agy-codex-ctx-popover');
+  if (pop && pop.classList.contains('open')) {
+    renderCodexPopoverContent(window.__agyLastTelemetry);
+    positionCodexPopover();
+  }
+}
+
+function updateTelemetryUI(payload, expectedGen, expectedConv) {
   if (!payload) return;
+  if (typeof expectedGen === 'number' && expectedGen !== telemetryStreamGen) return;
+  const curExpected = typeof expectedConv === 'string' ? expectedConv : getHostConvQueryParam();
+  if (payload.requestedConv && payload.requestedConv !== curExpected) return;
+  if (hostConvState.mode === 'explicit' && payload.activeConversationId && payload.activeConversationId !== hostConvState.convId) {
+    return;
+  }
+
   window.__agyLastTelemetry = payload;
   const m = payload.metrics;
 
   const btn = document.getElementById('agy-codex-ctx-btn');
-  if (btn && m) {
-    const pct = Math.max(0, Math.min(100, Number(m.contextPct || 0)));
-    const circ = 33.93; // 2 * pi * 5.4
-    const offset = circ * (1 - pct / 100);
+  if (btn) {
     const fg = btn.querySelector('.codex-ring-fg');
     const lbl = btn.querySelector('.codex-ctx-pct');
-    if (fg) fg.setAttribute('stroke-dashoffset', offset.toFixed(2));
-    const label = Math.round(pct) + '%';
-    if (lbl && lbl.textContent !== label) lbl.textContent = label;
-
-    const level = pct >= 82 ? 'danger' : (pct >= 60 ? 'warn' : 'normal');
-    btn.setAttribute('data-level', level);
+    if (m) {
+      const pct = Math.max(0, Math.min(100, Number(m.contextPct || 0)));
+      const circ = 33.93; // 2 * pi * 5.4
+      const offset = circ * (1 - pct / 100);
+      if (fg) fg.setAttribute('stroke-dashoffset', offset.toFixed(2));
+      const label = Math.round(pct) + '%';
+      if (lbl && lbl.textContent !== label) lbl.textContent = label;
+      const level = pct >= 82 ? 'danger' : (pct >= 60 ? 'warn' : 'normal');
+      btn.setAttribute('data-level', level);
+    } else {
+      if (fg) fg.setAttribute('stroke-dashoffset', '33.93');
+      if (lbl && lbl.textContent !== '--%') lbl.textContent = '--%';
+      btn.setAttribute('data-level', 'normal');
+    }
   }
 
   const pop = document.getElementById('agy-codex-ctx-popover');
@@ -2074,13 +2729,18 @@ function connectTelemetryStream() {
   }
   const port = normalizeTelemetryPort(window.__agyTelemetryPort);
   if (!port) return;
+  const convParam = getHostConvQueryParam();
+  telemetryStreamConv = convParam;
+  const myGen = ++telemetryStreamGen;
   try {
-    const es = new EventSource('http://127.0.0.1:' + port + '/api/events?conv=auto&view=compact');
+    const es = new EventSource('http://127.0.0.1:' + port + '/api/events?conv=' + encodeURIComponent(convParam) + '&view=compact');
     window.__agyTelemetryES = es;
     es.onmessage = (evt) => {
-      try { updateTelemetryUI(JSON.parse(evt.data)); } catch (_) {}
+      if (window.__agyTelemetryES !== es || myGen !== telemetryStreamGen) return;
+      try { updateTelemetryUI(JSON.parse(evt.data), myGen, convParam); } catch (_) {}
     };
     es.onerror = () => {
+      if (myGen !== telemetryStreamGen) return;
       try { es.close(); } catch (_) {}
       if (window.__agyTelemetryES === es) window.__agyTelemetryES = null;
       window.__agyTelemetryRetryTimer = window.setTimeout(connectTelemetryStream, 3500);
@@ -2102,9 +2762,10 @@ window.__agySetTelemetryPort = function(nextPort) {
   if (changed && frame && frame.dataset.port && frame.dataset.port !== String(valid)) {
     if (drawer?.classList.contains('open')) {
       const surf = getEffectiveSurfaceForPulse();
+      const hostConvParam = getHostConvQueryParam();
       frame.dataset.surf = surf;
       frame.dataset.port = String(valid);
-      frame.src = 'http://127.0.0.1:' + valid + '/?theme=' + surf;
+      frame.src = 'http://127.0.0.1:' + valid + '/?theme=' + encodeURIComponent(surf) + '&embedded=1&hostConv=' + encodeURIComponent(hostConvParam);
     } else {
       frame.dataset.port = '';
       frame.removeAttribute('src');
@@ -2514,10 +3175,16 @@ function shortEffortLabel(raw) {
 function findModelTriggerInComposer(composer) {
   const root = composer || document.querySelector('.surface-composer');
   if (!root) return null;
+  const explicit =
+    root.querySelector('[data-testid="model-selector-trigger"]') ||
+    root.querySelector('[data-model-label]');
+  if (explicit) return explicit;
   const buttons = root.querySelectorAll('button, [role="button"]');
   for (let i = 0; i < buttons.length; i++) {
     const b = buttons[i];
     if (b.id === 'agy-codex-ctx-btn') continue;
+    const tid = b.getAttribute('data-testid') || '';
+    if (/project|permission|voice|mic/i.test(tid)) continue;
     const txt = (b.textContent || '').replace(/\s+/g, ' ').trim();
     if (txt.length >= 3 && txt.length <= 64 && MODEL_NAME_RX.test(txt)) {
       return b;
@@ -3409,9 +4076,8 @@ function normalizeClientFilePath(raw) {
 }
 
 function getCurrentConvIdFromHost() {
-  const m = (window.location.href || '').match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
-  if (m) return m[0];
-  return (window.__agyLastTelemetry && window.__agyLastTelemetry.activeConversationId) || '';
+  const st = resolveHostConversationState(document, window.location);
+  return st.mode === 'explicit' && st.convId ? st.convId : '';
 }
 
 function detectFileContextTarget(target) {
@@ -3636,6 +4302,7 @@ function ensureObserver() {
     refreshTimer = 0;
     syncDarkAttr();
     syncPulseDrawerSurface();
+    syncHostConversation(false);
     syncHakimiState();
     const needsRing = !document.getElementById('agy-codex-ctx-btn') && !!document.querySelector('.surface-composer');
     const needsTheme = !document.getElementById('agy-inline-theme-btn') && !!document.querySelector('[data-testid="title-menu-bar"]');
@@ -3660,20 +4327,29 @@ function ensureObserver() {
     darkObs.observe(document.body, { attributes: true, attributeFilter: ['class'] });
   }
 
-  const ownControls = '#hakimi-muse-stage, #hakimi-say, #agy-inline-theme-btn, #agy-theme-dial-pop, #agy-codex-ctx-btn, #agy-codex-ctx-popover, #agy-pulse-drawer, #agy-file-ctx-menu, #agy-model-picker';
+  const ownControls = OWN_CONTROL_SEL;
   const observer = new MutationObserver((mutations) => {
     let hostChanged = false;
+    let layoutFastCheck = false;
     for (let i = 0; i < mutations.length; i++) {
       const m = mutations[i];
       const el = m.target.nodeType === 1 ? m.target : m.target.parentElement;
       if (el && el.closest(ownControls)) continue;
       hostChanged = true;
-      if (m.type === 'characterData') {
+      if (m.type === 'childList') {
+        layoutFastCheck = true;
+        if (m.addedNodes && m.addedNodes.length) {
+          for (let j = 0; j < m.addedNodes.length; j++) translateNode(m.addedNodes[j]);
+        }
+      } else if (m.type === 'characterData') {
         translateNode(m.target);
-      } else if (m.addedNodes && m.addedNodes.length) {
-        for (let j = 0; j < m.addedNodes.length; j++) translateNode(m.addedNodes[j]);
+      } else if (m.type === 'attributes') {
+        if (m.attributeName === 'hidden' || m.attributeName === 'aria-hidden' || m.attributeName === 'data-testid' || m.attributeName === 'aria-label') {
+          layoutFastCheck = true;
+        }
       }
     }
+    if (layoutFastCheck) scheduleMuseAvoidanceCheck();
     if (hostChanged) scheduleRefresh();
   });
 
@@ -3683,9 +4359,185 @@ function ensureObserver() {
     subtree: true,
     characterData: true,
     attributes: true,
-    attributeFilter: ['data-testid', 'aria-label']
+    attributeFilter: [
+      'data-testid', 'aria-label', 'aria-current', 'aria-selected', 'aria-hidden', 'hidden',
+      'data-conversation-id', 'data-active-conversation-id', 'data-conversation-state',
+      'data-new-conversation', 'data-state', 'data-selected', 'data-active'
+    ]
   });
 }
+
+const HOST_NEW_CHAT_NAME_RX = /^(?:\+\s*)?(新建对话|New Chat|New Conversation)$/i;
+const HOST_NEW_CHAT_EXCLUDE_SEL =
+  OWN_CONTROL_SEL + ', .surface-composer, [data-testid="title-menu-bar"], [role="dialog"], [role="menu"], [role="listbox"]';
+
+function findHostNewChatControl(root) {
+  const scopeRoot = root || document;
+  const nav = scopeRoot.querySelector ? scopeRoot.querySelector('div[role="navigation"], [role="navigation"]') : null;
+  const searchRoot = nav || scopeRoot;
+  if (!searchRoot || typeof searchRoot.querySelectorAll !== 'function') return null;
+  const vw = window.innerWidth || 1280;
+  const vh = window.innerHeight || 800;
+  const candidates = searchRoot.querySelectorAll('button, a, [role="button"]');
+  for (let i = 0; i < candidates.length; i++) {
+    const el = candidates[i];
+    if (!el || (el.closest && el.closest(HOST_NEW_CHAT_EXCLUDE_SEL))) continue;
+    if (!isInteractiveElementVisible(el, vw, vh)) continue;
+    const aria = String(el.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim();
+    const title = String(el.getAttribute('title') || '').replace(/\s+/g, ' ').trim();
+    const txt = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+    // Require explicit accessible name or button text; never match bare '+' icon buttons.
+    if (HOST_NEW_CHAT_NAME_RX.test(aria) || HOST_NEW_CHAT_NAME_RX.test(title) || HOST_NEW_CHAT_NAME_RX.test(txt)) {
+      return el;
+    }
+  }
+  return null;
+}
+
+function triggerHostNewChat(options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const ctrl = findHostNewChatControl(opts.root || document);
+  if (!ctrl) {
+    return { ok: false, reason: 'new-chat-control-not-found', accessibleName: '新建对话' };
+  }
+  const matchedName = String(
+    ctrl.getAttribute('aria-label') || ctrl.getAttribute('title') || ctrl.textContent || ''
+  ).replace(/\s+/g, ' ').trim();
+  if (opts.dryRun) {
+    return { ok: true, dryRun: true, matchedName };
+  }
+  try {
+    ctrl.click();
+    return { ok: true, dryRun: false, matchedName };
+  } catch (err) {
+    return { ok: false, reason: String((err && err.message) || err || 'click-failed'), matchedName };
+  }
+}
+
+const HOST_VOICE_LIVE_RX = /gemini\s*live|voice\s*mode|voice\s*chat|voice\s*conversation|live\s*voice|live\s*mode|live\s*audio|duplex|audio\s*wave|realtime\s*voice|双工|实时语音|语音对话|语音模式|声波/i;
+const HOST_MIC_DICTATION_RX = /dictat|microphone|voice\s*input|speech\s*to\s*text|语音输入|听写|麦克风/i;
+const HOST_SEND_STOP_RX = /send|submit|stop|cancel|attach|upload|image|file|发送|停止|取消|附件|上传/i;
+
+function findHostVoiceLiveControl(root) {
+  const scopeRoot = root || document;
+  const composer = scopeRoot.querySelector ? scopeRoot.querySelector('.surface-composer') : null;
+  if (!composer || typeof composer.querySelectorAll !== 'function') return null;
+  const vw = window.innerWidth || 1280;
+  const vh = window.innerHeight || 800;
+  const btns = composer.querySelectorAll('button, [role="button"]');
+  const composerRect = composer.getBoundingClientRect ? composer.getBoundingClientRect() : null;
+  let waveformFallback = null;
+  for (let i = 0; i < btns.length; i++) {
+    const el = btns[i];
+    if (!el || (el.closest && el.closest(OWN_CONTROL_SEL))) continue;
+    const rect = isInteractiveElementVisible(el, vw, vh);
+    if (el.disabled || el.getAttribute('aria-disabled') === 'true' || !rect) continue;
+    const aria = String(el.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim();
+    const title = String(el.getAttribute('title') || '').replace(/\s+/g, ' ').trim();
+    const testId = String(el.getAttribute('data-testid') || '').trim();
+    const txt = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+    const meta = [aria, title, testId, txt].filter(Boolean).join(' ');
+
+    if (HOST_SEND_STOP_RX.test(meta) || HOST_MIC_DICTATION_RX.test(meta)) continue;
+    if (HOST_VOICE_LIVE_RX.test(meta)) {
+      return el;
+    }
+    // Fallback for icon-only purple waveform button on the bottom-right corner of the composer
+    if (
+      !waveformFallback &&
+      composerRect &&
+      rect.left >= composerRect.left + composerRect.width * 0.55 &&
+      rect.top >= composerRect.top + composerRect.height * 0.35 &&
+      rect.width <= 52 &&
+      rect.height <= 52
+    ) {
+      const svg = el.querySelector && el.querySelector('svg');
+      const bars = svg ? svg.querySelectorAll('rect, line, path').length : 0;
+      let bg = '';
+      try { bg = String(window.getComputedStyle(el).backgroundImage || window.getComputedStyle(el).backgroundColor || ''); } catch (_) {}
+      const looksPurple = /gradient|rgb\(\s*(?:1[0-7]\d|9\d|8\d)\s*,\s*(?:[4-9]\d|1[0-2]\d)\s*,\s*(?:1[89]\d|2[0-5]\d)/i.test(bg);
+      if (bars >= 3 && looksPurple) {
+        waveformFallback = el;
+      }
+    }
+  }
+  return waveformFallback;
+}
+
+function triggerHostVoiceLive(options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const ctrl = findHostVoiceLiveControl(opts.root || document);
+  if (!ctrl) {
+    return { ok: false, reason: 'voice-live-control-not-found', dictationTriggered: false, microphoneRequested: false };
+  }
+  const matchedName = String(
+    ctrl.getAttribute('aria-label') || ctrl.getAttribute('title') || ctrl.getAttribute('data-testid') || 'voice-live-button'
+  ).replace(/\s+/g, ' ').trim();
+  if (opts.dryRun) {
+    return { ok: true, dryRun: true, matchedName, dictationTriggered: false, microphoneRequested: false };
+  }
+  try {
+    ctrl.click();
+    return { ok: true, dryRun: false, matchedName, dictationTriggered: false };
+  } catch (err) {
+    return { ok: false, reason: String((err && err.message) || err || 'click-failed'), matchedName };
+  }
+}
+
+function getHostCapabilities(root) {
+  const hasNewChat = Boolean(findHostNewChatControl(root || document));
+  const hasVoiceLive = Boolean(findHostVoiceLiveControl(root || document));
+  return {
+    newChat: {
+      installed: hasNewChat,
+      mode: hasNewChat ? 'host-dom-adapter' : 'unavailable',
+      accessibleName: '新建对话',
+      commandSemantics: 'antigravity.newChat',
+    },
+    geminiLive: {
+      verified: hasVoiceLive,
+      provider: hasVoiceLive ? 'host-command' : null,
+      reason: hasVoiceLive ? 'antigravity-composer-voice-button' : 'voice-live-control-not-found',
+    },
+  };
+}
+
+function dispatchHostCommand(cmdMsg, options) {
+  const opts = options && typeof options === 'object' ? options : {};
+  const command = cmdMsg && typeof cmdMsg.command === 'string' ? cmdMsg.command : '';
+  if (command === 'new-chat') {
+    const r = triggerHostNewChat(opts);
+    return Object.assign({ command: 'new-chat', status: r.ok ? 'executed' : 'failed' }, r);
+  }
+  if (command === 'gemini-live') {
+    const r = triggerHostVoiceLive(opts);
+    return Object.assign({ command: 'gemini-live', status: r.ok ? 'executed' : 'unavailable' }, r);
+  }
+  return { ok: false, command, status: 'unsupported-command' };
+}
+
+window.__HAKIMI_AVOIDANCE__ = {
+  findScrollToBottomButton,
+  computeMuseAvoidanceLayout,
+  layoutMuseStage
+};
+
+window.__HAKIMI_HOST_ADAPTER__ = {
+  accessibleName: '新建对话',
+  findHostNewChatControl,
+  triggerHostNewChat,
+  findHostVoiceLiveControl,
+  triggerHostVoiceLive,
+  getHostCapabilities,
+  dispatchHostCommand
+};
+
+window.__AGY_PULSE_FOLLOW__ = {
+  resolveHostConversationState,
+  syncHostConversation,
+  getHostConvState: () => Object.assign({}, hostConvState, { seq: hostConvSeq, streamConv: telemetryStreamConv }),
+  getHostConvQueryParam
+};
 
 window.__AGY_THEME__ = {
   set: (m) => applyThemeMode(m),
@@ -3702,6 +4554,7 @@ window.__AGY_I18N__ = {
   refresh() {
     scan(document.body);
     ensureObserver();
+    syncHostConversation(false);
     mountCodexRingAndTopTheme();
     mountMuseHakimi();
     layoutMuseStage();
@@ -3712,6 +4565,8 @@ window.__AGY_I18N__ = {
 applyThemeMode(readThemeMode());
 window.setTimeout(() => { lastTitleBarKey = ''; syncTitleBarOverlay(readThemeMode()); }, 800);
 scan(document.body);
+bindHostConversationTracking();
+syncHostConversation(false);
 ensureObserver();
 mountCodexRingAndTopTheme();
 mountMuseHakimi();

@@ -2,11 +2,12 @@ import { createServer } from "node:http";
 import { execFile } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, normalize } from "node:path";
+import { basename, dirname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildFullTelemetryPayload, saveSettings } from "./telemetry.mjs";
+import { buildFullTelemetryPayload, normalizeConvParam, saveSettings } from "./telemetry.mjs";
 
-const SELF_DIR = dirname(fileURLToPath(import.meta.url));
+const SELF_PATH = fileURLToPath(import.meta.url);
+const SELF_DIR = dirname(SELF_PATH);
 const UI_HTML_PATH = join(SELF_DIR, "ui.html");
 const BRAIN_DIR = join(homedir(), ".gemini", "antigravity", "brain");
 const APP_ASSET_DIR = join(homedir(), ".gemini", "antigravity", "custom_theme", "app");
@@ -162,7 +163,86 @@ function runOsFileAction(action, targetPath) {
   });
 }
 
-async function handleRequest(req, res) {
+export function buildTelemetrySignature(payload, compact = false) {
+  const m = payload?.metrics || null;
+  const ap = payload?.quota?.activePool || null;
+  const stepsSig = !compact && Array.isArray(m?.recentSteps)
+    ? m.recentSteps.map((s) => [
+        s.step,
+        s.model,
+        s.inputTokens,
+        s.cacheReadTokens,
+        s.outputTokens,
+        s.contextTokens,
+        s.cacheHitPct,
+        s.durationSec,
+        s.tokPerSec,
+        s.createdAt
+      ])
+    : null;
+  const convListSig = !compact && Array.isArray(payload?.conversations)
+    ? payload.conversations.map((c) => [c.id, c.title, c.mtimeMs, c.size])
+    : null;
+  const poolsSig = !compact && Array.isArray(payload?.quota?.pools)
+    ? payload.quota.pools.map((p) => [
+        p.key,
+        p.window5h?.remainingPct ?? null,
+        p.window5h?.resetInSec ?? null,
+        p.windowWeekly?.remainingPct ?? null,
+        p.windowWeekly?.resetInSec ?? null
+      ])
+    : null;
+
+  return JSON.stringify([
+    payload?.requestedConv || "auto",
+    payload?.conversationState || "empty",
+    payload?.activeConversationId || null,
+    payload?.activeTitle || "",
+    payload?.mode || "",
+    m
+      ? [
+          m.steps,
+          m.turns,
+          m.activeModel,
+          m.totalInput,
+          m.totalCacheRead,
+          m.totalOutput,
+          m.cumulativeTokens,
+          m.latestContextTokens,
+          m.latestInputTokens,
+          m.latestCacheTokens,
+          m.latestOutputTokens,
+          m.avgCacheHitPct,
+          m.latestCacheHitPct,
+          m.avgTokPerSec,
+          m.latestStepTokPerSec,
+          m.contextLimit,
+          m.contextPct,
+          m.remainingPct,
+          stepsSig
+        ]
+      : null,
+    payload?.settings?.capMode || "compact",
+    payload?.quota?.fetchedAt || null,
+    payload?.quota?.account || "",
+    payload?.quota?.stale ?? false,
+    payload?.quota?.error || null,
+    ap?.key || null,
+    ap?.window5h?.remainingPct ?? null,
+    ap?.windowWeekly?.remainingPct ?? null,
+    poolsSig,
+    compact
+      ? 1
+      : [
+          payload?.trend7d?.totals?.tokens || 0,
+          payload?.trend7d?.totals?.output || 0,
+          payload?.trend7d?.totals?.cacheHitPct || 0
+        ],
+    convListSig
+  ]);
+}
+
+export async function handleRequest(req, res, options = {}) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type");
@@ -280,24 +360,25 @@ async function handleRequest(req, res) {
   if (url.pathname === "/api/settings" && req.method === "POST") {
     const body = await readJsonBody(req);
     const saved = saveSettings(body);
-    const payload = await buildFullTelemetryPayload({ convId: body.conv || "auto", forceQuota: false, compact: false });
+    const parsedConv = normalizeConvParam(body.conv || "auto");
+    const payload = await buildFullTelemetryPayload({ convId: parsedConv.convId, forceQuota: false, compact: false });
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
     res.end(JSON.stringify({ ok: true, settings: saved, payload }));
     return;
   }
 
   if (url.pathname === "/api/metrics") {
-    const convId = url.searchParams.get("conv") || "auto";
+    const parsedConv = normalizeConvParam(url.searchParams.get("conv") || "auto");
     const forceQuota = url.searchParams.get("refresh") === "1";
     const compact = url.searchParams.get("view") === "compact";
-    const payload = await buildFullTelemetryPayload({ convId, forceQuota, compact });
+    const payload = await buildFullTelemetryPayload({ convId: parsedConv.convId, forceQuota, compact });
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
     res.end(JSON.stringify(payload));
     return;
   }
 
   if (url.pathname === "/api/events") {
-    const convId = url.searchParams.get("conv") || "auto";
+    const parsedConv = normalizeConvParam(url.searchParams.get("conv") || "auto");
     const compact = url.searchParams.get("view") === "compact";
     res.writeHead(200, {
       "Content-Type": "text/event-stream; charset=utf-8",
@@ -311,23 +392,9 @@ async function handleRequest(req, res) {
     const pushUpdate = async () => {
       if (closed) return;
       try {
-        const payload = await buildFullTelemetryPayload({ convId, forceQuota: false, compact });
+        const payload = await buildFullTelemetryPayload({ convId: parsedConv.convId, forceQuota: false, compact });
         if (closed) return;
-        const ap = payload.quota?.activePool;
-        const sig = JSON.stringify([
-          payload.activeConversationId,
-          payload.metrics?.steps,
-          payload.metrics?.turns,
-          payload.metrics?.cumulativeTokens,
-          payload.metrics?.contextLimit,
-          payload.metrics?.contextPct,
-          payload.settings?.capMode,
-          payload.quota?.fetchedAt,
-          payload.quota?.account,
-          ap?.window5h?.remainingPct,
-          ap?.windowWeekly?.remainingPct,
-          compact ? 1 : (payload.trend7d?.totals?.tokens || 0)
-        ]);
+        const sig = buildTelemetrySignature(payload, compact);
         if (sig !== lastSig) {
           lastSig = sig;
           res.write("data: " + JSON.stringify(payload) + "\n\n");
@@ -335,8 +402,13 @@ async function handleRequest(req, res) {
       } catch {}
     };
 
+    const defaultMs = compact ? 1800 : 1500;
+    const pollMs = Number.isFinite(options.pollIntervalMs) && options.pollIntervalMs >= 20
+      ? options.pollIntervalMs
+      : defaultMs;
+
     void pushUpdate();
-    const timer = setInterval(() => { void pushUpdate(); }, compact ? 1800 : 1500);
+    const timer = setInterval(() => { void pushUpdate(); }, pollMs);
     req.on("close", () => {
       closed = true;
       clearInterval(timer);
@@ -355,13 +427,21 @@ async function handleRequest(req, res) {
   }
 }
 
-const server = createServer((req, res) => {
-  void handleRequest(req, res);
-});
+export function createPulseServer(options = {}) {
+  return createServer((req, res) => {
+    void handleRequest(req, res, options);
+  });
+}
 
-server.listen(PORT, "127.0.0.1", () => {
-  const addr = server.address();
-  const actualPort = typeof addr === "object" && addr ? addr.port : PORT;
-  publishPort(actualPort);
-  console.log(`[gemini-pulse] listening on http://127.0.0.1:${actualPort}`);
-});
+const isDirectEntry = process.argv[1] && resolve(process.argv[1]) === resolve(SELF_PATH);
+if (isDirectEntry) {
+  const server = createPulseServer();
+  server.listen(PORT, "127.0.0.1", () => {
+    const addr = server.address();
+    const actualPort = typeof addr === "object" && addr ? addr.port : PORT;
+    if (process.env.ANTIGRAVITY_PULSE_NO_PORT_FILE !== "1") {
+      publishPort(actualPort);
+    }
+    console.log(`[gemini-pulse] listening on http://127.0.0.1:${actualPort}`);
+  });
+}
