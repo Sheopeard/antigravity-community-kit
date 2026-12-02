@@ -1469,5 +1469,33 @@ test("host new-chat adapter matches exact '新建对话' and ignores unrelated '
   env.win.__AGY_THEME__.setPrefs({ musePosition: "composer" });
   assert.equal(stage.classList.contains("muse-pos-top"), false, "musePosition=composer must restore dock position");
 
+  // 2.37+ windows-titlebar-redesign: mount control center pill into top-left floating cluster when title-menu-bar is absent
+  assert.ok(src.includes('function findTopbarMountHost()'), "Must define findTopbarMountHost");
+  assert.ok(src.includes('[data-testid="app-logo-menu-trigger"]'), "Must support redesigned app-logo-menu-trigger anchor");
+  assert.ok(src.includes('function ensureControlCenterHotkey()'), "Must register Ctrl+Alt+K fallback hotkey");
+
+  env.cleanup();
+});
+
+test("redesigned 2.37+ titlebar without title-menu-bar still mounts #agy-inline-theme-btn", () => {
+  const env = createFakeBrowserEnv({
+    url: "https://127.0.0.1:42000/conversation/22222222-2222-4222-8222-222222222222"
+  });
+  const cluster = env.doc.createElement("div");
+  cluster.className = "absolute left-0 top-0 flex items-center gap-1";
+  cluster.setRect({ left: 0, top: 0, width: 180, height: 38 });
+  const logoBtn = env.doc.createElement("button");
+  logoBtn.setAttribute("data-testid", "app-logo-menu-trigger");
+  const sidebarBtn = env.doc.createElement("button");
+  sidebarBtn.setAttribute("data-testid", "sidebar-toggle");
+  cluster.appendChild(logoBtn);
+  cluster.appendChild(sidebarBtn);
+  env.doc.body.appendChild(cluster);
+
+  runRendererScript(DIST_PATH, env, 46668);
+
+  const mountedBtn = env.doc.getElementById("agy-inline-theme-btn");
+  assert.ok(mountedBtn, "#agy-inline-theme-btn must mount on redesigned titlebar");
+  assert.equal(mountedBtn.parentElement, cluster, "Pill must attach inside top-left floating tool cluster");
   env.cleanup();
 });

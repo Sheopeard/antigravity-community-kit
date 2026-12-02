@@ -4314,6 +4314,44 @@ function toggleThemeDial() {
   bd.classList.add('open');
 }
 
+const TOPBAR_REDESIGN_ANCHOR_SEL = '[data-testid="app-logo-menu-trigger"], [data-testid="sidebar-toggle"]';
+
+function findTopbarMountHost() {
+  const legacyBar = document.querySelector('[data-testid="title-menu-bar"]');
+  if (legacyBar) return legacyBar;
+  const anchor = document.querySelector(TOPBAR_REDESIGN_ANCHOR_SEL);
+  if (!anchor) return null;
+  let cur = anchor.parentElement;
+  let fallback = cur;
+  for (let depth = 0; cur && cur !== document.body && depth < 5; depth++, cur = cur.parentElement) {
+    const cls = typeof cur.className === 'string' ? cur.className : '';
+    if (/\babsolute\b/.test(cls) && /\bleft-0\b/.test(cls) && /\btop-0\b/.test(cls)) {
+      return cur;
+    }
+    if (cur.querySelector && cur.querySelector('[data-testid="app-logo-menu-trigger"]') && cur.querySelector('[data-testid="sidebar-toggle"]')) {
+      return cur;
+    }
+    const r = cur.getBoundingClientRect ? cur.getBoundingClientRect() : null;
+    if (r && r.top <= 16 && r.height > 0 && r.height <= 64 && r.width > 0 && r.width <= 480) {
+      fallback = cur;
+    }
+  }
+  return fallback;
+}
+
+function ensureControlCenterHotkey() {
+  if (window.__AGY_CC_HOTKEY_BOUND__) return;
+  window.__AGY_CC_HOTKEY_BOUND__ = true;
+  window.addEventListener('keydown', (e) => {
+    if (!e || e.isComposing) return;
+    if (e.ctrlKey && e.altKey && !e.shiftKey && !e.metaKey && String(e.key || '').toLowerCase() === 'k') {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleThemeDial();
+    }
+  }, true);
+}
+
 function mountCodexRingAndTopTheme() {
   for (const oldId of ['agy-theme-switch', 'agy-theme-tip', 'agy-theme-switch-style', 'agy-theme-switcher-host', 'agy-token-telemetry-style', 'agy-composer-top-strip', 'agy-token-telemetry-bar']) {
     const el = document.getElementById(oldId);
@@ -4397,8 +4435,9 @@ function mountCodexRingAndTopTheme() {
     }
   }
 
-  // 2. Mount Topbar Unified Control Center Pill
-  const titleMenuBar = document.querySelector('[data-testid="title-menu-bar"]');
+  // 2. Mount Topbar Unified Control Center Pill (legacy menu bar + 2.37+ redesigned titlebar)
+  ensureControlCenterHotkey();
+  const titleMenuBar = findTopbarMountHost();
   if (titleMenuBar) {
     let btn = document.getElementById('agy-inline-theme-btn');
     if (!btn) {
@@ -4406,7 +4445,7 @@ function mountCodexRingAndTopTheme() {
       btn.id = 'agy-inline-theme-btn';
       btn.type = 'button';
       btn.className = 'notranslate';
-      btn.title = '打开主题与套件控制中心（外观转盘 / 模块开关 / 性能分档 / 版本更新）';
+      btn.title = '打开主题与套件控制中心（Ctrl+Alt+K · 外观转盘 / 模块开关 / 性能分档 / 版本更新）';
       btn.innerHTML =
         '<span class="agy-tb-dot"></span>' +
         '<span class="agy-tb-label">Google</span>' +
@@ -4586,7 +4625,7 @@ function getSpacedText(el) {
 function isMainAppShell(el) {
   if (!el || el === document.body || el === document.documentElement) return true;
   if (el.id === 'root' || el.id === 'app') return true;
-  if (el.querySelector && el.querySelector('.surface-composer, [data-testid="title-menu-bar"], [role="navigation"], main')) return true;
+  if (el.querySelector && el.querySelector('.surface-composer, [data-testid="title-menu-bar"], [data-testid="app-logo-menu-trigger"], [role="navigation"], main')) return true;
   const r = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
   if (r && (r.width > 560 || r.height > Math.max(680, window.innerHeight * 0.88))) return true;
   return false;
@@ -5968,7 +6007,7 @@ function ensureObserver() {
     syncHakimiState();
     const composer = document.querySelector('.surface-composer');
     const needsRing = !document.getElementById('agy-codex-ctx-btn') && !!composer;
-    const needsTheme = !document.getElementById('agy-inline-theme-btn') && !!document.querySelector('[data-testid="title-menu-bar"]');
+    const needsTheme = !document.getElementById('agy-inline-theme-btn') && !!findTopbarMountHost();
     if (needsRing || needsTheme) mountCodexRingAndTopTheme();
     else if (composer) enhanceModelTriggerButton(composer);
     if (composer) {
@@ -6052,7 +6091,7 @@ function ensureObserver() {
 
 const HOST_NEW_CHAT_NAME_RX = /^(?:\+\s*)?(新建对话|New Chat|New Conversation)$/i;
 const HOST_NEW_CHAT_EXCLUDE_SEL =
-  OWN_CONTROL_SEL + ', .surface-composer, [data-testid="title-menu-bar"], [role="dialog"], [role="menu"], [role="listbox"]';
+  OWN_CONTROL_SEL + ', .surface-composer, [data-testid="title-menu-bar"], [data-testid="app-logo-menu-trigger"], [role="dialog"], [role="menu"], [role="listbox"]';
 
 function findHostNewChatControl(root) {
   const scopeRoot = root || document;
