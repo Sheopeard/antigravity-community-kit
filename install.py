@@ -13,6 +13,7 @@ What it does:
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import pathlib
@@ -20,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.request
 import zipfile
 
@@ -29,6 +31,7 @@ CUSTOM_THEME_DIR = HOME / ".gemini" / "antigravity" / "custom_theme"
 APP_DIR = CUSTOM_THEME_DIR / "app"
 INJECTOR_DIR = CUSTOM_THEME_DIR / "injector"
 UPDATER_PATH = CUSTOM_THEME_DIR / "updater.py"
+SHORTCUTS_BACKUP_JSON = CUSTOM_THEME_DIR / "shortcuts_backup.json"
 PLUGINS_DIR = HOME / ".gemini" / "config" / "plugins"
 CONFIG_JSON = HOME / ".gemini" / "config" / "config.json"
 
@@ -223,7 +226,285 @@ def fetch_latest_release_meta() -> dict:
     raise RuntimeError(f"Failed to check latest release metadata: {last_err}")
 
 
-def run_self_update(dry_run: bool, with_asar: bool, install_dir: str = None) -> int:
+def _load_patcher_module():
+    candidates = [INJECTOR_DIR / "patch_asar_stable.py", KIT_ROOT / "injector" / "patch_asar_stable.py"]
+    for fp in candidates:
+        if fp.exists():
+            spec = importlib.util.spec_from_file_location("agy_patch_asar_stable", str(fp))
+            if spec and spec.loader:
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                return mod, fp
+    return None, None
+
+
+def inspect_asar_status(install_dir: str = None) -> dict:
+    """Read-only check of app.asar patch status and Antigravity running state."""
+    mod, patcher_path = _load_patcher_module()
+    if mod is None:
+        return {"ok": False, "error": "patch_asar_stable.py not found"}
+    try:
+        mod.configure_install_dir(install_dir)
+        if not os.path.exists(mod.ASAR):
+            return {"ok": False, "error": f"app.asar not found: {mod.ASAR}"}
+        version = mod.read_version()
+        info = mod.inspect_asar(mod.ASAR)
+        patched = bool(info.get("has_v2") and info.get("has_theme_main"))
+        state = mod.load_state()
+        up_to_date = bool(patched and mod.fast_is_current(state, version))
+        running = bool(mod.antigravity_running())
+        return {
+            "ok": True,
+            "patcher_path": str(patcher_path),
+            "install_dir": mod.INSTALL_DIR,
+            "asar_path": mod.ASAR,
+            "version": version,
+            "patched": patched,
+            "up_to_date": up_to_date,
+            "anchor_count": info.get("anchor_count", 0),
+            "running": running,
+        }
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+
+
+def find_pythonw_exe() -> str:
+    py_dir = pathlib.Path(sys.executable).resolve().parent
+    cand = py_dir / "pythonw.exe"
+    if cand.exists():
+        return str(cand)
+    found = shutil.which("pythonw")
+    if found:
+        return os.path.abspath(found)
+    return ""
+
+
+def _candidate_shortcut_paths() -> list:
+    paths = []
+    seen = set()
+    candidates = [
+        HOME / "Desktop" / "Antigravity.lnk",
+        HOME / "OneDrive" / "Desktop" / "Antigravity.lnk",
+        pathlib.Path(os.environ.get("APPDATA", "")) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Antigravity" / "Antigravity.lnk",
+        pathlib.Path(os.environ.get("APPDATA", "")) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Antigravity.lnk",
+    ]
+    for p in candidates:
+        try:
+            key = str(p).lower()
+            if p.exists() and key not in seen:
+                seen.add(key)
+                paths.append(p)
+        except OSError:
+            pass
+    return paths
+
+
+def patch_windows_shortcuts(install_dir: str = None, dry_run: bool = False):
+    """Redirect Desktop / Start Menu Antigravity.lnk to launch_antigravity.pyw so official upgrades auto-repatch."""
+    if sys.platform != "win32":
+        return
+    launch_pyw = INJECTOR_DIR / "launch_antigravity.pyw"
+    if not dry_run and not launch_pyw.exists():
+        return
+    pythonw = find_pythonw_exe()
+    if not pythonw:
+        print("[warn] pythonw.exe not found; skipped shortcut auto-protection.")
+        return
+    lnk_paths = _candidate_shortcut_paths()
+    if not lnk_paths:
+        return
+
+    mod, _ = _load_patcher_module()
+    detected_dir = install_dir
+    if not detected_dir and mod is not None:
+        detected_dir = mod.detect_install_dir(None)
+    antigravity_exe = os.path.join(detected_dir, "Antigravity.exe") if detected_dir else ""
+
+    existing_backup = {}
+    if SHORTCUTS_BACKUP_JSON.exists():
+        try:
+            existing_backup = json.loads(SHORTCUTS_BACKUP_JSON.read_text(encoding="utf-8"))
+        except Exception:
+            existing_backup = {}
+
+    ps_script = r"""
+$ErrorActionPreference = 'Stop'
+$cfg = $env:AGY_SC_CFG | ConvertFrom-Json
+$ws = New-Object -ComObject WScript.Shell
+$results = @()
+foreach ($p in $cfg.paths) {
+    if (-not (Test-Path -LiteralPath $p)) { continue }
+    $sc = $ws.CreateShortcut($p)
+    $origTarget = [string]$sc.TargetPath
+    $origArgs = [string]$sc.Arguments
+    $origIcon = [string]$sc.IconLocation
+    $origWork = [string]$sc.WorkingDirectory
+    $origStyle = [int]$sc.WindowStyle
+    if ($origArgs -like '*launch_antigravity.pyw*') {
+        $results += [pscustomobject]@{ path=$p; status='already_protected'; target=$origTarget; arguments=$origArgs }
+        continue
+    }
+    if ($origTarget -notlike '*Antigravity.exe') {
+        $results += [pscustomobject]@{ path=$p; status='skipped_other'; target=$origTarget; arguments=$origArgs }
+        continue
+    }
+    if ($cfg.dry_run) {
+        $results += [pscustomobject]@{ path=$p; status='would_patch'; target=$origTarget; arguments=$origArgs }
+        continue
+    }
+    $iconExe = if ($origTarget) { $origTarget } else { $cfg.antigravity_exe }
+    $workDir = if ($origWork) { $origWork } else { Split-Path -Parent $iconExe }
+    $sc.TargetPath = $cfg.pythonw
+    $sc.Arguments = '"' + $cfg.launch_pyw + '"'
+    if ($iconExe) { $sc.IconLocation = $iconExe + ',0' }
+    if ($workDir) { $sc.WorkingDirectory = $workDir }
+    $sc.WindowStyle = 7
+    $sc.Save()
+    $results += [pscustomobject]@{
+        path=$p; status='patched';
+        orig_target=$origTarget; orig_args=$origArgs; orig_icon=$origIcon; orig_work=$origWork; orig_style=$origStyle
+    }
+}
+$results | ConvertTo-Json -Depth 4 -Compress
+"""
+    payload = {
+        "paths": [str(p) for p in lnk_paths],
+        "pythonw": pythonw,
+        "launch_pyw": str(launch_pyw),
+        "antigravity_exe": antigravity_exe,
+        "dry_run": bool(dry_run),
+    }
+    env = os.environ.copy()
+    env["AGY_SC_CFG"] = json.dumps(payload, ensure_ascii=False)
+    try:
+        res = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", ps_script],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=env,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        if res.returncode != 0:
+            print(f"[warn] shortcut check skipped: {(res.stderr or '').strip()[:160]}")
+            return
+        raw_out = (res.stdout or "").strip()
+        if not raw_out:
+            return
+        parsed = json.loads(raw_out)
+        if isinstance(parsed, dict):
+            parsed = [parsed]
+        patched_count = 0
+        already_count = 0
+        backup_changed = False
+        for item in parsed:
+            st = item.get("status")
+            p = item.get("path", "")
+            if st == "would_patch":
+                print(f"[dry-run] protect shortcut {p} -> launch_antigravity.pyw")
+            elif st == "patched":
+                patched_count += 1
+                print(f"[ok] protected shortcut (auto-repatch on official upgrade): {p}")
+                if p not in existing_backup:
+                    existing_backup[p] = {
+                        "target": item.get("orig_target", ""),
+                        "arguments": item.get("orig_args", ""),
+                        "icon": item.get("orig_icon", ""),
+                        "workdir": item.get("orig_work", ""),
+                        "style": item.get("orig_style", 1),
+                    }
+                    backup_changed = True
+            elif st == "already_protected":
+                already_count += 1
+        if backup_changed and not dry_run:
+            SHORTCUTS_BACKUP_JSON.parent.mkdir(parents=True, exist_ok=True)
+            SHORTCUTS_BACKUP_JSON.write_text(
+                json.dumps(existing_backup, ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
+        elif already_count > 0 and patched_count == 0 and not dry_run:
+            print(f"[ok] {already_count} Windows shortcut(s) already protected against official upgrades.")
+    except Exception as exc:
+        print(f"[warn] shortcut auto-protection skipped: {exc}")
+
+
+def run_repatch(install_dir: str = None, no_launch: bool = False, dry_run: bool = False) -> int:
+    """Close running Antigravity, run patch_asar_stable.py --ensure, and relaunch."""
+    status = inspect_asar_status(install_dir)
+    if not status.get("ok"):
+        print(f"[error] {status.get('error', 'cannot inspect app.asar')}")
+        return 1
+
+    patcher_path = status["patcher_path"]
+    detected_dir = status["install_dir"]
+    version = status["version"]
+    running = status["running"]
+    print(f"[info] Antigravity {version} ({detected_dir})")
+
+    if dry_run:
+        if running:
+            print("[dry-run] would close running Antigravity.exe processes")
+        print(f'[dry-run] would run: python "{patcher_path}" --ensure')
+        if not no_launch:
+            print("[dry-run] would relaunch Antigravity")
+        return 0
+
+    if running and sys.platform == "win32":
+        print("[step] closing running Antigravity to release app.asar lock...")
+        subprocess.run(
+            ["taskkill", "/IM", "Antigravity.exe"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        mod, _ = _load_patcher_module()
+        deadline = time.time() + 8.0
+        while time.time() < deadline:
+            if mod is not None and not mod.antigravity_running():
+                break
+            time.sleep(0.4)
+        if mod is not None and mod.antigravity_running():
+            print("[step] waiting timed out; terminating remaining Antigravity.exe processes...")
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/IM", "Antigravity.exe"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            deadline = time.time() + 6.0
+            while time.time() < deadline:
+                if not mod.antigravity_running():
+                    break
+                time.sleep(0.3)
+        time.sleep(0.5)
+
+    cmd = [sys.executable, patcher_path, "--ensure"]
+    if install_dir:
+        cmd.extend(["--install-dir", install_dir])
+    print("[step] running patch_asar_stable.py --ensure ...")
+    res = subprocess.run(cmd)
+    if res.returncode != 0:
+        print("[error] app.asar re-patch failed. Make sure Antigravity is fully closed and retry.")
+        return res.returncode
+
+    if no_launch:
+        print(f"[done] app.asar patched for Antigravity {version} (--no-launch set).")
+        return 0
+
+    pythonw = find_pythonw_exe()
+    launch_pyw = INJECTOR_DIR / "launch_antigravity.pyw"
+    antigravity_exe = pathlib.Path(detected_dir) / "Antigravity.exe"
+    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    if pythonw and launch_pyw.exists():
+        subprocess.Popen([pythonw, str(launch_pyw)], close_fds=True, creationflags=flags)
+    elif antigravity_exe.exists():
+        subprocess.Popen([str(antigravity_exe)], cwd=str(antigravity_exe.parent), close_fds=True, creationflags=flags)
+    print(f"[done] app.asar patched for Antigravity {version} and Antigravity is relaunching.")
+    return 0
+
+
+def run_self_update(dry_run: bool, with_asar: bool, install_dir: str = None, skip_shortcuts: bool = False) -> int:
     print("[step] checking latest Antigravity Community Kit release...")
     try:
         meta = fetch_latest_release_meta()
@@ -305,12 +586,39 @@ def run_self_update(dry_run: bool, with_asar: bool, install_dir: str = None) -> 
         cmd = [sys.executable, str(new_installer)]
         if not with_asar:
             cmd.append("--skip-asar")
+        if skip_shortcuts:
+            cmd.append("--skip-shortcuts")
         if install_dir:
             cmd.extend(["--install-dir", install_dir])
         print(f"[step] applying {tag} in-place...")
         res = subprocess.run(cmd)
         if res.returncode != 0:
             return res.returncode
+
+    # Post-update app.asar health check so users never get stuck after an official Antigravity upgrade
+    status = inspect_asar_status(install_dir)
+    if status.get("ok"):
+        ver = status["version"]
+        if not status["patched"] or not status["up_to_date"]:
+            reason = (
+                f"Antigravity ({ver}) upgraded and overwrote app.asar (theme & Pulse hook cleared)."
+                if not status["patched"]
+                else f"Main-process injector for Antigravity ({ver}) has an update."
+            )
+            if not status["running"]:
+                print(f"[step] {reason} Antigravity is closed, auto-patching app.asar now...")
+                p_cmd = [sys.executable, status["patcher_path"], "--ensure"]
+                if install_dir:
+                    p_cmd.extend(["--install-dir", install_dir])
+                p_res = subprocess.run(p_cmd)
+                if p_res.returncode == 0:
+                    print(f"\n[done] Updated to {tag} and re-patched app.asar ({ver})! Launch Antigravity to enjoy.")
+                    return 0
+            print(f"\n[action required] {reason}")
+            print("                  Pressing Ctrl+R alone will NOT restore the theme or Gemini Pulse.")
+            print("                  Run this one-liner to close Antigravity, re-patch app.asar, and relaunch:")
+            print('                  python "$env:USERPROFILE\\.gemini\\antigravity\\custom_theme\\updater.py" --repatch')
+            return 0
 
     print(f"\n[done] Updated to {tag}! Press Ctrl+R in Antigravity to reload.")
     return 0
@@ -320,13 +628,24 @@ def main():
     ap = argparse.ArgumentParser(description="Install or update Antigravity Community UI & Plugin Kit")
     ap.add_argument("--install-dir", help="Antigravity install directory (default: auto-detect)")
     ap.add_argument("--skip-asar", action="store_true", help="Deploy assets & plugins only; skip patching app.asar")
+    ap.add_argument("--skip-shortcuts", action="store_true", help="Do not update Desktop/Start Menu shortcuts to launch_antigravity.pyw")
     ap.add_argument("--update", action="store_true", help="Download latest release, verify SHA-256, and update in-place")
     ap.add_argument("--with-asar", action="store_true", help="With --update, also run app.asar --ensure (requires closing Antigravity)")
+    ap.add_argument("--repatch", action="store_true", help="Close Antigravity, re-patch app.asar (--ensure), and relaunch")
+    ap.add_argument("--no-launch", action="store_true", help="With --repatch, do not relaunch Antigravity after patching")
     ap.add_argument("--dry-run", action="store_true", help="Print planned actions without modifying any files")
     args = ap.parse_args()
 
+    if args.repatch:
+        return run_repatch(install_dir=args.install_dir, no_launch=args.no_launch, dry_run=args.dry_run)
+
     if args.update:
-        return run_self_update(dry_run=args.dry_run, with_asar=args.with_asar, install_dir=args.install_dir)
+        return run_self_update(
+            dry_run=args.dry_run,
+            with_asar=args.with_asar,
+            install_dir=args.install_dir,
+            skip_shortcuts=args.skip_shortcuts,
+        )
 
     # 1. Deploy theme/dist + localization_dict.json
     dist_dir = KIT_ROOT / "theme" / "dist"
@@ -374,6 +693,10 @@ def main():
     if installed_plugins:
         enable_plugins_in_config(installed_plugins, args.dry_run)
 
+    # 3b. Protect Desktop / Start Menu shortcuts so official upgrades auto-repatch before launch
+    if not args.skip_shortcuts:
+        patch_windows_shortcuts(install_dir=args.install_dir, dry_run=args.dry_run)
+
     # 4. Patch app.asar
     patcher = INJECTOR_DIR / "patch_asar_stable.py"
     if args.skip_asar:
@@ -391,12 +714,11 @@ def main():
     print("[step] patching app.asar (make sure Antigravity is closed first)...")
     res = subprocess.run(cmd)
     if res.returncode != 0:
-        print("\n[hint] Close Antigravity completely, then re-run:")
-        print(f'       python "{patcher}" --ensure')
+        print("\n[hint] Antigravity is running or app.asar is locked. Run one-liner to close, re-patch, and relaunch:")
+        print('       python "$env:USERPROFILE\\.gemini\\antigravity\\custom_theme\\updater.py" --repatch')
         return res.returncode
 
     print("\nInstallation complete! Launch Antigravity to enjoy the new UI and plugins.")
-    print(f'Tip: Point your Windows shortcut to pythonw.exe "{INJECTOR_DIR / "launch_antigravity.pyw"}" to survive official upgrades automatically.')
     return 0
 
 
