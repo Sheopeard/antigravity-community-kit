@@ -5,12 +5,20 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows-0078D4.svg)](#快速开始windows)
 [![Zero External Dependencies](https://img.shields.io/badge/Runtime%20Deps-Zero-16a34a.svg)](#目录结构)
-[![Release](https://img.shields.io/badge/Release-v2.1.2-1a73e8.svg)](https://github.com/yuhaojie217/antigravity-community-kit/releases)
+[![Release](https://img.shields.io/badge/Release-v2.1.3-1a73e8.svg)](https://github.com/yuhaojie217/antigravity-community-kit/releases)
 [![GitHub Downloads](https://img.shields.io/github/downloads/yuhaojie217/antigravity-community-kit/total?label=Downloads&color=16a34a)](https://github.com/yuhaojie217/antigravity-community-kit/releases)
 
 > 💬 **社区交流与反馈 QQ 群**：**`1137980225`**（平时 GitHub Issue / 评论区反馈可能回复不够及时，欢迎进群一起聊哈基米日常用法、提交主题包反馈与脑洞建议！）
 
 ---
+
+## v2.1.3 修复要点
+
+- **哈基米停靠位置可选（`对话框` / `顶部圆框`）+ 设置内实时预览（#4）**：控制中心「功能模块」新增停靠位置切换，可将哈基米移至对话区顶部柔光圆框中，彻底告别遮挡公式与正文；同时内置实时预览卡片，切换形态与停靠位置无需关闭弹窗即可即时查看效果；
+- **智能避让一键回底部 `↓` 按钮（#1）**：对话框停靠模式下自动侦测输入框上方悬浮的回底部按钮并向左让位，保持哈基米居中与右侧状态条不重叠；
+- **修复项目名含 `Gemini`/`Claude` 误绑模型选择器（#2）**：精准锁定原生模型按钮节点，跳过项目名、权限与语音按钮，避免自定义模型面板抢占项目选择器；
+- **跨动态端口配置持久化（#3）**：主题、控制中心开关与停靠位置自动落盘至 `kit_prefs.json` 并由主进程预注入，重启 Antigravity 换端口后不再重置回默认；
+- **Gemini Pulse 实时跟进当前对话 & 顶栏降噪**：切换或新建会话时自动联动更新当前对话上下文；移除主界面顶栏更新小红点，仅在控制中心内柔和提示。
 
 ## v2.1.2 修复要点
 
