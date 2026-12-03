@@ -19,10 +19,12 @@ test('v2.1.4 renderer & css ship codexQuote and mediaModalFix safeguards', () =>
   assert.match(js, /data-agy-media-fix/);
 
   assert.match(css, /html:not\(\[data-agy-media-fix="off"\]\)\s+\[data-testid="media-modal-header"\]/);
-  assert.match(css, /#agy-cq-bar/);
-  assert.match(css, /#agy-cq-sel-pop/);
-  assert.match(css, /#agy-cq-note-pop/);
-  assert.match(css, /#agy-cq-card/);
+  assert.match(js, /ensureCodexQuoteStyle/);
+  assert.match(js, /#agy-cq-bar/);
+  assert.match(js, /#agy-cq-sel-pop/);
+  assert.match(js, /#agy-cq-note-pop/);
+  assert.match(js, /#agy-cq-card/);
+  assert.match(js, /#agy-cq-sent-pop/);
 });
 
 test('formatCodexQuotePrompt formats pure quotes and annotated quotes cleanly', () => {
