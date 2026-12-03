@@ -17,6 +17,8 @@ test('v2.1.4 renderer & css ship codexQuote and mediaModalFix safeguards', () =>
   assert.match(js, /mediaModalFix:\s*true/);
   assert.match(js, /window\.__AGY_CODEX_QUOTE__/);
   assert.match(js, /data-agy-media-fix/);
+  assert.match(js, /data-agy-codex-quote/);
+  assert.match(js, /selection-btw-button/);
 
   assert.match(css, /html:not\(\[data-agy-media-fix="off"\]\)\s+\[data-testid="media-modal-header"\]/);
   assert.match(js, /ensureCodexQuoteStyle/);

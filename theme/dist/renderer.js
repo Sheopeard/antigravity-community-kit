@@ -250,6 +250,9 @@ function applyKitPrefs() {
   if (!kitPrefs.mediaModalFix) h.setAttribute('data-agy-media-fix', 'off');
   else h.removeAttribute('data-agy-media-fix');
 
+  if (kitPrefs.codexQuote) h.setAttribute('data-agy-codex-quote', '1');
+  else h.removeAttribute('data-agy-codex-quote');
+
   if (kitPrefs.museMode === 'dynamic') h.setAttribute('data-agy-muse-dynamic', '1');
   else h.removeAttribute('data-agy-muse-dynamic');
 
@@ -6323,6 +6326,11 @@ function clampPopoverPos(left, top, width, height) {
 
 
 const CQ_AUTHOR_CSS = `
+html[data-agy-codex-quote="1"] .selection-quote-popup,
+html[data-agy-codex-quote="1"] .agy-selection-pill {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
 #agy-cq-bar, #agy-cq-sel-pop, #agy-cq-note-pop, #agy-cq-card, #agy-cq-sent-pop, .agy-cq-sent-row {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   box-sizing: border-box;
@@ -6707,9 +6715,9 @@ function ensureCodexQuoteElements() {
     selPop = document.createElement('div');
     selPop.id = 'agy-cq-sel-pop';
     selPop.innerHTML =
-      '<button type="button" class="agy-cq-sel-btn" data-cq-act="comment">添加到对话</button>' +
+      '<button type="button" class="agy-cq-sel-btn" data-cq-act="quote">引用</button>' +
       '<span class="agy-cq-sel-sep"></span>' +
-      '<button type="button" class="agy-cq-sel-btn" data-cq-act="quick">直接引用</button>';
+      '<button type="button" class="agy-cq-sel-btn" data-cq-act="side">侧边对话</button>';
     selPop.addEventListener('mousedown', (e) => { e.preventDefault(); });
     selPop.addEventListener('click', (e) => {
       const btn = e.target && e.target.closest ? e.target.closest('button[data-cq-act]') : null;
@@ -6719,9 +6727,19 @@ function ensureCodexQuoteElements() {
       const rect = cqState.pendingAnchorRect;
       hideCodexSelPop();
       if (!quote) return;
-      if (act === 'quick') {
-        addCodexAnnotation(quote, '');
-        try { window.getSelection() && window.getSelection().removeAllRanges(); } catch (_) {}
+      if (act === 'side') {
+        const nativeBtw = document.querySelector('button[data-testid="selection-btw-button"]');
+        if (nativeBtw) {
+          nativeBtw.click();
+        } else {
+          document.dispatchEvent(new KeyboardEvent('keydown', {
+            key: 'e',
+            code: 'KeyE',
+            ctrlKey: true,
+            bubbles: true,
+            cancelable: true,
+          }));
+        }
       } else {
         openCodexNotePop(quote, rect);
       }
