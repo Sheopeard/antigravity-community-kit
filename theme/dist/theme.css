@@ -823,6 +823,418 @@ div.agy-hover-actions,
   z-index: 20 !important;
 }
 #hakimi-dock { display: none !important; }
+/* Keep image/media preview modal controls safely below Windows native titleBarOverlay */
+html:not([data-agy-media-fix="off"]) [data-testid="media-modal-header"] {
+  height: auto !important;
+  min-height: 94px !important;
+  padding-top: 46px !important;
+  padding-right: 16px !important;
+  padding-bottom: 8px !important;
+  align-items: flex-start !important;
+}
+html:not([data-agy-media-fix="off"]) [data-testid="media-modal-header"] > div {
+  gap: 8px !important;
+}
+html:not([data-agy-media-fix="off"]) [data-testid="media-modal-copy"],
+html:not([data-agy-media-fix="off"]) [data-testid="media-modal-download"],
+html:not([data-agy-media-fix="off"]) [data-testid="media-modal-close"] {
+  min-width: 40px !important;
+  min-height: 40px !important;
+  background: rgba(30, 32, 42, 0.82) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35) !important;
+  backdrop-filter: blur(8px) !important;
+  cursor: pointer !important;
+}
+html:not([data-agy-media-fix="off"]) [data-testid="media-modal-close"] {
+  background: rgba(45, 48, 62, 0.92) !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
+}
+html:not([data-agy-media-fix="off"]) [data-testid="media-modal-copy"]:hover,
+html:not([data-agy-media-fix="off"]) [data-testid="media-modal-download"]:hover {
+  background: rgba(52, 56, 72, 0.96) !important;
+  border-color: rgba(255, 255, 255, 0.36) !important;
+}
+html:not([data-agy-media-fix="off"]) [data-testid="media-modal-close"]:hover {
+  background: rgba(217, 68, 68, 0.92) !important;
+  border-color: rgba(255, 160, 160, 0.55) !important;
+}
+
+/* ==================== 4B. CODEX x CLAUDE STRUCTURED ANNOTATIONS ==================== */
+#agy-cq-bar {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 0 2px 8px 2px;
+  pointer-events: auto;
+  user-select: none;
+  z-index: 30;
+}
+#agy-cq-bar.has-items {
+  display: flex;
+}
+.agy-cq-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 6px 0 12px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #1f2328;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+.agy-cq-pill:hover {
+  background: #f8f9fb;
+  border-color: rgba(15, 23, 42, 0.2);
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.09);
+}
+.agy-cq-pill-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #57606a;
+}
+.agy-cq-pill-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  border: none;
+  background: #14161a;
+  color: #ffffff;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+.agy-cq-pill-clear:hover {
+  background: #d93838;
+  transform: scale(1.06);
+}
+
+/* Selection floating toolbar (Claude / Codex pill style) */
+#agy-cq-sel-pop {
+  position: fixed;
+  z-index: 999992;
+  display: none;
+  align-items: center;
+  height: 36px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #1f2328;
+  border: 1px solid rgba(15, 23, 42, 0.11);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12), 0 1px 3px rgba(15, 23, 42, 0.06);
+  user-select: none;
+  white-space: nowrap;
+}
+#agy-cq-sel-pop.open {
+  display: inline-flex;
+}
+.agy-cq-sel-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+.agy-cq-sel-btn:hover {
+  background: rgba(15, 23, 42, 0.06);
+}
+.agy-cq-sel-sep {
+  width: 1px;
+  height: 16px;
+  background: rgba(15, 23, 42, 0.12);
+  margin: 0 2px;
+}
+
+/* Inline optional comment composer popover (Claude preview + Codex confirm check) */
+#agy-cq-note-pop {
+  position: fixed;
+  z-index: 999993;
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  width: 360px;
+  max-width: calc(100vw - 24px);
+  padding: 12px 12px 10px 14px;
+  border-radius: 18px;
+  background: #ffffff;
+  color: #1f2328;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+#agy-cq-note-pop.open {
+  display: flex;
+}
+.agy-cq-note-preview {
+  padding-left: 10px;
+  border-left: 2px solid rgba(15, 23, 42, 0.22);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #57606a;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+}
+.agy-cq-note-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.agy-cq-note-input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 8px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.agy-cq-note-input::placeholder {
+  color: #8c959f;
+}
+.agy-cq-note-ok {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: none;
+  background: #14161a;
+  color: #ffffff;
+  cursor: pointer;
+  transition: transform 120ms ease, opacity 120ms ease;
+}
+.agy-cq-note-ok:hover {
+  opacity: 0.88;
+  transform: scale(1.04);
+}
+
+/* Floating multi-line queue card above composer pill (Codex Fig.5 style) */
+#agy-cq-card {
+  position: fixed;
+  z-index: 999991;
+  display: none;
+  flex-direction: column;
+  width: 440px;
+  max-width: calc(100vw - 32px);
+  max-height: min(380px, 52vh);
+  border-radius: 18px;
+  background: #ffffff;
+  color: #1f2328;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.05);
+  overflow: hidden;
+}
+#agy-cq-card.open {
+  display: flex;
+}
+.agy-cq-list {
+  overflow-y: auto;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.agy-cq-item {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  gap: 4px 8px;
+  align-items: start;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+}
+.agy-cq-item:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+.agy-cq-idx {
+  font-size: 13px;
+  color: #6e7781;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.agy-cq-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.agy-cq-lbl {
+  font-size: 12.5px;
+  color: #6e7781;
+  line-height: 1.4;
+}
+.agy-cq-quote {
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #1f2328;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.agy-cq-comment {
+  margin-top: 2px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.045);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #24292f;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.agy-cq-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.agy-cq-act-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #6e7781;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.agy-cq-act-btn:hover {
+  background: rgba(15, 23, 42, 0.06);
+  color: #1f2328;
+}
+.agy-cq-act-btn[data-act="del"]:hover {
+  background: rgba(217, 56, 56, 0.1);
+  color: #d93838;
+}
+.agy-cq-edit-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+.agy-cq-edit-ta {
+  width: 100%;
+  min-height: 54px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid rgba(15, 23, 42, 0.18);
+  background: #f8f9fb;
+  color: inherit;
+  font-size: 12.5px;
+  line-height: 1.45;
+  resize: vertical;
+  outline: none;
+}
+.agy-cq-edit-ta:focus {
+  border-color: var(--gs-accent, #3b82f6);
+  background: #ffffff;
+}
+.agy-cq-edit-ops {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.agy-cq-mini-btn {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.agy-cq-mini-btn.primary {
+  background: #14161a;
+  color: #ffffff;
+  border-color: #14161a;
+}
+
+/* Dark mode harmony for Codex x Claude annotations */
+html[data-agy-dark="1"] .agy-cq-pill,
+html[data-agy-dark="1"] #agy-cq-sel-pop,
+html[data-agy-dark="1"] #agy-cq-note-pop,
+html[data-agy-dark="1"] #agy-cq-card {
+  background: #1e2028;
+  color: #e6e9f0;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+html[data-agy-dark="1"] .agy-cq-pill:hover {
+  background: #252833;
+  border-color: rgba(255, 255, 255, 0.22);
+}
+html[data-agy-dark="1"] .agy-cq-pill-ico,
+html[data-agy-dark="1"] .agy-cq-idx,
+html[data-agy-dark="1"] .agy-cq-lbl,
+html[data-agy-dark="1"] .agy-cq-act-btn {
+  color: #9aa2b1;
+}
+html[data-agy-dark="1"] .agy-cq-pill-clear,
+html[data-agy-dark="1"] .agy-cq-note-ok,
+html[data-agy-dark="1"] .agy-cq-mini-btn.primary {
+  background: #e6e9f0;
+  color: #14161a;
+  border-color: #e6e9f0;
+}
+html[data-agy-dark="1"] .agy-cq-pill-clear:hover {
+  background: #ef5350;
+  color: #ffffff;
+}
+html[data-agy-dark="1"] .agy-cq-sel-btn:hover,
+html[data-agy-dark="1"] .agy-cq-act-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+html[data-agy-dark="1"] .agy-cq-sel-sep {
+  background: rgba(255, 255, 255, 0.14);
+}
+html[data-agy-dark="1"] .agy-cq-note-preview {
+  border-left-color: rgba(255, 255, 255, 0.28);
+  color: #a6aebc;
+}
+html[data-agy-dark="1"] .agy-cq-quote {
+  color: #edf0f7;
+}
+html[data-agy-dark="1"] .agy-cq-comment {
+  background: rgba(255, 255, 255, 0.07);
+  color: #d7dce6;
+}
+html[data-agy-dark="1"] .agy-cq-item {
+  border-bottom-color: rgba(255, 255, 255, 0.09);
+}
+html[data-agy-dark="1"] .agy-cq-edit-ta {
+  background: #15171e;
+  border-color: rgba(255, 255, 255, 0.16);
+}
 .agy-muse-scroll-pad {
   padding-bottom: 104px !important;
   scroll-padding-bottom: 112px !important;

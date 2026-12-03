@@ -5,12 +5,21 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows-0078D4.svg)](#快速开始windows)
 [![Zero External Dependencies](https://img.shields.io/badge/Runtime%20Deps-Zero-16a34a.svg)](#目录结构)
-[![Release](https://img.shields.io/badge/Release-v2.1.3-1a73e8.svg)](https://github.com/yuhaojie217/antigravity-community-kit/releases)
+[![Release](https://img.shields.io/badge/Release-v2.1.4-1a73e8.svg)](https://github.com/yuhaojie217/antigravity-community-kit/releases)
 [![GitHub Downloads](https://img.shields.io/github/downloads/yuhaojie217/antigravity-community-kit/total?label=Downloads&color=16a34a)](https://github.com/yuhaojie217/antigravity-community-kit/releases)
 
 > 💬 **社区交流与反馈 QQ 群**：**`1137980225`**（平时 GitHub Issue / 评论区反馈可能回复不够及时，欢迎进群一起聊哈基米日常用法、提交主题包反馈与脑洞建议！）
 
 ---
+
+## v2.1.4 更新要点
+
+- **Codex × Claude 风格「结构化多条批注引用」（独立开关）**：
+  - 划词后在选区上方弹出极简圆角浮条（「添加到对话」/「直接引用」），支持先填可选评论或一键收录；
+  - 批注统一归入**输入框正上方独立胶囊条**（`N 条注释 ×`），彻底告别原生引用把截断文本塞进主输入框正文并列排版的痛点；
+  - 点击胶囊向上弹出多行白卡浮层，完整展示序号、引用原文与批注，支持逐条编辑、删除与一键清空；发送时自动结构化打包注入 Lexical 编辑器（完整防中文 IME 回车误触），适配亮/暗双色主题；
+- **图片预览窗口关闭按钮避让（独立开关）**：
+  - 修复 Windows 无边框标题栏下 `— □ ×` 系统按钮遮挡图片预览右上角「复制 / 下载 / 关闭」圆按钮导致误关客户端的问题；自动将预览顶栏下移避开系统标题栏、放大点击热区并为关闭按钮增加醒目悬停反馈，在控制中心「功能模块」支持随时开关。
 
 ## v2.1.3 修复要点
 

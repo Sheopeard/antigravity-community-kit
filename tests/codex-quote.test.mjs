@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+
+const REPO = path.resolve(import.meta.dirname, '..');
+const DIST_JS = path.join(REPO, 'theme', 'dist', 'renderer.js');
+const DIST_CSS = path.join(REPO, 'theme', 'dist', 'theme.css');
+
+test('v2.1.4 renderer & css ship codexQuote and mediaModalFix safeguards', () => {
+  const js = fs.readFileSync(DIST_JS, 'utf8');
+  const css = fs.readFileSync(DIST_CSS, 'utf8');
+
+  assert.match(js, /const KIT_VERSION = '2\.1\.4';/);
+  assert.match(js, /codexQuote:\s*true/);
+  assert.match(js, /mediaModalFix:\s*true/);
+  assert.match(js, /window\.__AGY_CODEX_QUOTE__/);
+  assert.match(js, /data-agy-media-fix/);
+
+  assert.match(css, /html:not\(\[data-agy-media-fix="off"\]\)\s+\[data-testid="media-modal-header"\]/);
+  assert.match(css, /#agy-cq-bar/);
+  assert.match(css, /#agy-cq-sel-pop/);
+  assert.match(css, /#agy-cq-note-pop/);
+  assert.match(css, /#agy-cq-card/);
+});
+
+test('formatCodexQuotePrompt formats pure quotes and annotated quotes cleanly', () => {
+  const js = fs.readFileSync(DIST_JS, 'utf8');
+  const m = js.match(/function formatCodexQuotePrompt\([\s\S]*?\n\}/);
+  assert.ok(m, 'formatCodexQuotePrompt should exist in dist/renderer.js');
+  const fn = vm.runInNewContext('(' + m[0] + ')');
+
+  const withUser = fn(
+    [
+      { id: 1, quote: 'first quoted line', note: 'adjust spacing' },
+      { id: 2, quote: 'second quoted line', note: '' },
+    ],
+    true,
+  );
+  assert.equal(
+    withUser,
+    '[引用注释]\n1. 引用：“first quoted line”\n   批注：adjust spacing\n2. 引用：“second quoted line”\n\n[补充说明]\n',
+  );
+
+  const withoutUser = fn([{ id: 1, quote: 'only quote', note: '' }], false);
+  assert.equal(withoutUser, '[引用注释]\n1. 引用：“only quote”\n');
+
+  assert.equal(fn([], true), '');
+});

@@ -6,7 +6,7 @@ const AGY_THEMES = {};
 const THEME_STORE = 'agy-theme-mode:v1';
 const DIAL_SOUND_STORE = 'agy-dial-sound:v1';
 const MUSE_COLLAPSED_STORE = 'agy-hakimi-collapsed:v1';
-const KIT_VERSION = '2.1.3';
+const KIT_VERSION = '2.1.4';
 const KIT_REPO = 'yuhaojie217/antigravity-community-kit';
 const KIT_PREFS_STORE = 'agy-kit-prefs:v1';
 const KIT_UPDATE_STORE = 'agy-kit-update-cache:v1';
@@ -96,6 +96,8 @@ const KIT_PREFS_DEFAULTS = {
   musePosition: 'composer', // 'composer' | 'top' (circular top-center badge)
   i18n: true,             // UI Chinese localization
   modelPicker: true,      // Codex categorized model picker
+  codexQuote: true,       // Codex x Claude structured multi-annotation quotes
+  mediaModalFix: true,    // Keep image preview close/actions below Windows titlebar
   fileCtx: true,          // Right-click local file actions
   pulse: true,            // Gemini Pulse ring & side drawer
   uiMotion: true,         // Light UI transitions
@@ -245,6 +247,9 @@ function applyKitPrefs() {
   if (!kitPrefs.uiMotion) h.setAttribute('data-agy-motion', 'off');
   else h.removeAttribute('data-agy-motion');
 
+  if (!kitPrefs.mediaModalFix) h.setAttribute('data-agy-media-fix', 'off');
+  else h.removeAttribute('data-agy-media-fix');
+
   if (kitPrefs.museMode === 'dynamic') h.setAttribute('data-agy-muse-dynamic', '1');
   else h.removeAttribute('data-agy-muse-dynamic');
 
@@ -276,6 +281,9 @@ function applyKitPrefs() {
   }
   if (!kitPrefs.modelPicker && typeof closeModelPicker === 'function') {
     closeModelPicker(false);
+  }
+  if (typeof syncCodexQuotePref === 'function') {
+    syncCodexQuotePref();
   }
   if (kitPrefs.i18n && typeof scan === 'function') {
     scan(document.body);
@@ -504,7 +512,7 @@ function translateText(text) {
 const EXCLUDE_SEL =
   '[data-quotable="true"], [data-testid="planner-response-text"], .markdown-body, .prose, [class*="markdown"], [class*="prose"], [contenteditable="true"], textarea, pre, code, ' +
   '.monaco-editor, .cm-content, .hljs, .notranslate, ' +
-  '#hakimi-muse-stage, #hakimi-say, #agy-codex-ctx-btn, #agy-codex-ctx-popover, #agy-pulse-drawer, #agy-model-picker, #agy-cc-backdrop, #agy-cc-modal';
+  '#hakimi-muse-stage, #hakimi-say, #agy-codex-ctx-btn, #agy-codex-ctx-popover, #agy-pulse-drawer, #agy-model-picker, #agy-cc-backdrop, #agy-cc-modal, #agy-cq-bar, #agy-cq-sel-pop, #agy-cq-note-pop, #agy-cq-card';
 
 const ATTRS = ['placeholder', 'data-placeholder', 'aria-placeholder', 'title', 'aria-label'];
 
@@ -2481,7 +2489,7 @@ function hasBlockingModalOpen() {
 
 const OWN_CONTROL_SEL =
   '#hakimi-muse-stage, #hakimi-say, #agy-inline-theme-btn, #agy-theme-dial-pop, #agy-cc-backdrop, #agy-cc-modal, ' +
-  '#agy-codex-ctx-btn, #agy-codex-ctx-popover, #agy-pulse-drawer, #agy-file-ctx-menu, #agy-model-picker';
+  '#agy-codex-ctx-btn, #agy-codex-ctx-popover, #agy-pulse-drawer, #agy-file-ctx-menu, #agy-model-picker, #agy-cq-bar, #agy-cq-sel-pop, #agy-cq-note-pop, #agy-cq-card';
 const SCROLL_BTN_TESTID_RX = /scroll[-_ ]?(?:to[-_ ]?)?bottom|jump[-_ ]?(?:to[-_ ]?)?bottom|back[-_ ]?(?:to[-_ ]?)?bottom|go[-_ ]?(?:to[-_ ]?)?bottom|scroll[-_ ]?down|bottom[-_ ]?btn/i;
 const SCROLL_BTN_TEXT_RX = /scroll\s*to\s*bottom|jump\s*to\s*(?:bottom|latest)|back\s*to\s*bottom|go\s*to\s*bottom|scroll\s*down|回到底部|滚动到底部|跳到底部|跳至底部|返回底部|直达底部|最新消息/i;
 const SCROLL_BTN_EXCLUDE_ANCESTOR_SEL =
@@ -3977,6 +3985,8 @@ function ensureThemeDialPop() {
             '<div class="agy-cc-group">' +
               swRow('i18n', '全量简体汉化', '仅汉化界面元素，不触碰聊天正文（关闭后刷新恢复英文）') +
               swRow('modelPicker', 'Codex 分类模型选择器', 'Gemini / 其他模型双分类 + 药丸思考滑条与编排器三级联动') +
+              swRow('codexQuote', 'Codex 划词多条批注', '划词添加可选评论，归入输入框上方胶囊与悬浮多行卡片，不与正文并列') +
+              swRow('mediaModalFix', '图片预览关闭按钮避让', '将图片预览右上角操作条下移避开 Windows 标题栏并放大点击热区') +
               swRow('fileCtx', '聊天文件右键本地增强', '右键交付文件链接或卡片直达文件夹 / 打开方式') +
               swRow('pulse', 'Gemini Pulse 额度圆环与看板', '输入框底部 512K 上下文圆环与侧边配额抽屉') +
             '</div>' +
@@ -6010,6 +6020,7 @@ function ensureObserver() {
     const needsTheme = !document.getElementById('agy-inline-theme-btn') && !!findTopbarMountHost();
     if (needsRing || needsTheme) mountCodexRingAndTopTheme();
     else if (composer) enhanceModelTriggerButton(composer);
+    if (composer && kitPrefs.codexQuote) mountCodexQuoteBar();
     if (composer) {
       if (composer !== observedComposerEl) bindComposerResizeObserver(composer);
       else layoutMuseStage();
@@ -6253,6 +6264,627 @@ window.__HAKIMI_HOST_ADAPTER__ = {
   dispatchHostCommand
 };
 
+// ==================== CODEX x CLAUDE STRUCTURED MULTI-ANNOTATION QUOTES ====================
+const cqState = {
+  items: [],
+  nextId: 1,
+  cardOpen: false,
+  editingId: null,
+  pendingQuote: '',
+  pendingAnchorRect: null,
+  replaying: false,
+  bound: false,
+};
+
+const CQ_EXCLUDED_SEL_ROOT =
+  '.surface-composer, [contenteditable="true"], textarea, input, select, ' +
+  '[role="navigation"], [role="dialog"], [role="menu"], [role="listbox"], ' +
+  '#agy-cq-bar, #agy-cq-sel-pop, #agy-cq-note-pop, #agy-cq-card, ' +
+  '#agy-cc-backdrop, #agy-cc-modal, #agy-pulse-drawer, #agy-model-picker, #hakimi-muse-stage';
+
+const CQ_ICO_BUBBLE =
+  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
+  '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>' +
+  '<line x1="8" y1="9" x2="16" y2="9"></line><line x1="8" y1="13" x2="13" y2="13"></line></svg>';
+const CQ_ICO_X =
+  '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">' +
+  '<line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+const CQ_ICO_CHECK =
+  '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' +
+  '<polyline points="20 6 9 17 4 12"></polyline></svg>';
+const CQ_ICO_EDIT =
+  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
+  '<path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>';
+const CQ_ICO_TRASH =
+  '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
+  '<polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>' +
+  '<path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>';
+
+function formatCodexQuotePrompt(items, hasUserText) {
+  if (!Array.isArray(items) || !items.length) return '';
+  const lines = ['[引用注释]'];
+  items.forEach((item, idx) => {
+    const q = String(item.quote || '').replace(/\r\n?/g, '\n').trim();
+    const n = String(item.note || '').replace(/\r\n?/g, '\n').trim();
+    lines.push((idx + 1) + '. 引用：“' + q + '”');
+    if (n) lines.push('   批注：' + n);
+  });
+  return hasUserText ? (lines.join('\n') + '\n\n[补充说明]\n') : (lines.join('\n') + '\n');
+}
+
+function clampPopoverPos(left, top, width, height) {
+  const vw = window.innerWidth || 1280;
+  const vh = window.innerHeight || 720;
+  const l = Math.max(12, Math.min(vw - width - 12, Math.round(left)));
+  const t = Math.max(48, Math.min(vh - height - 12, Math.round(top)));
+  return { left: l, top: t };
+}
+
+function ensureCodexQuoteElements() {
+  let selPop = document.getElementById('agy-cq-sel-pop');
+  if (!selPop) {
+    selPop = document.createElement('div');
+    selPop.id = 'agy-cq-sel-pop';
+    selPop.innerHTML =
+      '<button type="button" class="agy-cq-sel-btn" data-cq-act="comment">添加到对话</button>' +
+      '<span class="agy-cq-sel-sep"></span>' +
+      '<button type="button" class="agy-cq-sel-btn" data-cq-act="quick">直接引用</button>';
+    selPop.addEventListener('mousedown', (e) => { e.preventDefault(); });
+    selPop.addEventListener('click', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('button[data-cq-act]') : null;
+      if (!btn) return;
+      const act = btn.getAttribute('data-cq-act');
+      const quote = cqState.pendingQuote;
+      const rect = cqState.pendingAnchorRect;
+      hideCodexSelPop();
+      if (!quote) return;
+      if (act === 'quick') {
+        addCodexAnnotation(quote, '');
+        try { window.getSelection() && window.getSelection().removeAllRanges(); } catch (_) {}
+      } else {
+        openCodexNotePop(quote, rect);
+      }
+    });
+    document.body.appendChild(selPop);
+  }
+
+  let notePop = document.getElementById('agy-cq-note-pop');
+  if (!notePop) {
+    notePop = document.createElement('div');
+    notePop.id = 'agy-cq-note-pop';
+    notePop.innerHTML =
+      '<div class="agy-cq-note-preview" id="agy-cq-note-preview"></div>' +
+      '<div class="agy-cq-note-row">' +
+        '<input type="text" class="agy-cq-note-input" id="agy-cq-note-input" placeholder="添加可选评论..." autocomplete="off" />' +
+        '<button type="button" class="agy-cq-note-ok" id="agy-cq-note-ok" title="确认添加 (Enter)">' + CQ_ICO_CHECK + '</button>' +
+      '</div>';
+    const input = notePop.querySelector('#agy-cq-note-input');
+    const okBtn = notePop.querySelector('#agy-cq-note-ok');
+    const commit = () => {
+      const q = cqState.pendingQuote;
+      const n = input ? input.value.trim() : '';
+      hideCodexNotePop();
+      if (q) addCodexAnnotation(q, n);
+      try { window.getSelection() && window.getSelection().removeAllRanges(); } catch (_) {}
+    };
+    if (okBtn) okBtn.addEventListener('click', commit);
+    if (input) {
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          hideCodexNotePop();
+          return;
+        }
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+          e.preventDefault();
+          commit();
+        }
+      });
+    }
+    document.body.appendChild(notePop);
+  }
+
+  let card = document.getElementById('agy-cq-card');
+  if (!card) {
+    card = document.createElement('div');
+    card.id = 'agy-cq-card';
+    card.innerHTML = '<div class="agy-cq-list" id="agy-cq-list"></div>';
+    card.addEventListener('click', (e) => {
+      const btn = e.target && e.target.closest ? e.target.closest('button[data-act]') : null;
+      if (!btn) return;
+      const act = btn.getAttribute('data-act');
+      const id = Number(btn.getAttribute('data-id'));
+      if (!id) return;
+      if (act === 'del') {
+        removeCodexAnnotation(id);
+      } else if (act === 'edit') {
+        cqState.editingId = cqState.editingId === id ? null : id;
+        renderCodexQuoteCard();
+      } else if (act === 'cancel-edit') {
+        cqState.editingId = null;
+        renderCodexQuoteCard();
+      } else if (act === 'save-edit') {
+        const ta = card.querySelector('textarea[data-edit-id="' + id + '"]');
+        updateCodexAnnotation(id, { note: ta ? ta.value.trim() : '' });
+        cqState.editingId = null;
+        renderCodexQuoteCard();
+      }
+    });
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        if (cqState.editingId !== null) {
+          cqState.editingId = null;
+          renderCodexQuoteCard();
+        } else {
+          closeCodexQuoteCard();
+        }
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && cqState.editingId !== null) {
+        const ta = card.querySelector('textarea[data-edit-id="' + cqState.editingId + '"]');
+        if (ta) {
+          e.preventDefault();
+          updateCodexAnnotation(cqState.editingId, { note: ta.value.trim() });
+          cqState.editingId = null;
+          renderCodexQuoteCard();
+        }
+      }
+    });
+    document.body.appendChild(card);
+  }
+  return { selPop, notePop, card };
+}
+
+function hideCodexSelPop() {
+  const el = document.getElementById('agy-cq-sel-pop');
+  if (el) el.classList.remove('open');
+}
+
+function hideCodexNotePop() {
+  const el = document.getElementById('agy-cq-note-pop');
+  if (el) el.classList.remove('open');
+  cqState.pendingQuote = '';
+  cqState.pendingAnchorRect = null;
+}
+
+function openCodexNotePop(quote, anchorRect) {
+  const { notePop } = ensureCodexQuoteElements();
+  cqState.pendingQuote = quote;
+  const preview = notePop.querySelector('#agy-cq-note-preview');
+  const input = notePop.querySelector('#agy-cq-note-input');
+  if (preview) preview.textContent = quote;
+  if (input) input.value = '';
+  notePop.classList.add('open');
+  const w = Math.min(360, (window.innerWidth || 1280) - 24);
+  const h = notePop.offsetHeight || 96;
+  const r = anchorRect || { left: (window.innerWidth - w) / 2, top: 180, width: 0, height: 24 };
+  let top = r.top - h - 10;
+  if (top < 52) top = (r.bottom || (r.top + (r.height || 24))) + 10;
+  const pos = clampPopoverPos(r.left + (r.width || 0) / 2 - w / 2, top, w, h);
+  notePop.style.left = pos.left + 'px';
+  notePop.style.top = pos.top + 'px';
+  window.setTimeout(() => { if (input) input.focus(); }, 0);
+}
+
+function mountCodexQuoteBar() {
+  if (!kitPrefs.codexQuote) return null;
+  const composer = document.querySelector('.surface-composer');
+  if (!composer || !composer.parentElement) return null;
+  let bar = document.getElementById('agy-cq-bar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = 'agy-cq-bar';
+    bar.innerHTML =
+      '<div class="agy-cq-pill" id="agy-cq-pill" role="button" tabindex="0" title="点击展开或收起批注列表">' +
+        '<span class="agy-cq-pill-ico">' + CQ_ICO_BUBBLE + '</span>' +
+        '<span class="agy-cq-pill-txt" id="agy-cq-pill-txt">0 条注释</span>' +
+        '<button type="button" class="agy-cq-pill-clear" id="agy-cq-pill-clear" title="清空全部注释">' + CQ_ICO_X + '</button>' +
+      '</div>';
+    const pill = bar.querySelector('#agy-cq-pill');
+    const clearBtn = bar.querySelector('#agy-cq-pill-clear');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        clearCodexAnnotations();
+      });
+    }
+    if (pill) {
+      pill.addEventListener('click', (e) => {
+        if (e.target && e.target.closest && e.target.closest('#agy-cq-pill-clear')) return;
+        toggleCodexQuoteCard();
+      });
+      pill.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          toggleCodexQuoteCard();
+        }
+      });
+    }
+  }
+  if (bar.parentElement !== composer.parentElement || bar.nextElementSibling !== composer) {
+    composer.parentElement.insertBefore(bar, composer);
+  }
+  syncCodexQuoteBarUI();
+  return bar;
+}
+
+function syncCodexQuoteBarUI() {
+  const bar = document.getElementById('agy-cq-bar');
+  if (!bar) return;
+  const count = cqState.items.length;
+  const txt = bar.querySelector('#agy-cq-pill-txt');
+  if (txt) txt.textContent = count + ' 条注释';
+  if (kitPrefs.codexQuote && count > 0) {
+    bar.classList.add('has-items');
+  } else {
+    bar.classList.remove('has-items');
+    closeCodexQuoteCard();
+  }
+  if (cqState.cardOpen) positionCodexQuoteCard();
+}
+
+function positionCodexQuoteCard() {
+  const card = document.getElementById('agy-cq-card');
+  const pill = document.getElementById('agy-cq-pill');
+  if (!card || !pill || !card.classList.contains('open')) return;
+  const rect = pill.getBoundingClientRect();
+  const vw = window.innerWidth || 1280;
+  const vh = window.innerHeight || 720;
+  const cardW = Math.min(440, vw - 32);
+  const left = Math.max(12, Math.min(vw - cardW - 12, Math.round(rect.left)));
+  const bottom = Math.max(12, Math.round(vh - rect.top + 8));
+  card.style.left = left + 'px';
+  card.style.bottom = bottom + 'px';
+  card.style.top = 'auto';
+}
+
+function renderCodexQuoteCard() {
+  const { card } = ensureCodexQuoteElements();
+  const list = card.querySelector('#agy-cq-list');
+  if (!list) return;
+  if (!cqState.items.length) {
+    closeCodexQuoteCard();
+    return;
+  }
+  list.innerHTML = cqState.items.map((item, idx) => {
+    const editing = cqState.editingId === item.id;
+    const noteBlock = editing
+      ? '<div class="agy-cq-edit-box">' +
+          '<textarea class="agy-cq-edit-ta" data-edit-id="' + item.id + '" placeholder="输入这条引用的批注（留空则为纯引用）...">' + escHtml(item.note || '') + '</textarea>' +
+          '<div class="agy-cq-edit-ops">' +
+            '<button type="button" class="agy-cq-mini-btn" data-act="cancel-edit" data-id="' + item.id + '">取消</button>' +
+            '<button type="button" class="agy-cq-mini-btn primary" data-act="save-edit" data-id="' + item.id + '">保存</button>' +
+          '</div>' +
+        '</div>'
+      : (item.note ? '<div class="agy-cq-comment">批注：' + escHtml(item.note) + '</div>' : '');
+    return (
+      '<div class="agy-cq-item">' +
+        '<div class="agy-cq-idx">' + (idx + 1) + '。</div>' +
+        '<div class="agy-cq-body">' +
+          '<div class="agy-cq-lbl">所选文本:</div>' +
+          '<div class="agy-cq-quote">' + escHtml(item.quote) + '</div>' +
+          noteBlock +
+        '</div>' +
+        '<div class="agy-cq-actions">' +
+          '<button type="button" class="agy-cq-act-btn" data-act="edit" data-id="' + item.id + '" title="编辑批注">' + CQ_ICO_EDIT + '</button>' +
+          '<button type="button" class="agy-cq-act-btn" data-act="del" data-id="' + item.id + '" title="删除此条">' + CQ_ICO_TRASH + '</button>' +
+        '</div>' +
+      '</div>'
+    );
+  }).join('');
+  positionCodexQuoteCard();
+  if (cqState.editingId !== null) {
+    const ta = card.querySelector('textarea[data-edit-id="' + cqState.editingId + '"]');
+    if (ta) window.setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 0);
+  }
+}
+
+function openCodexQuoteCard() {
+  if (!kitPrefs.codexQuote || !cqState.items.length) return;
+  const { card } = ensureCodexQuoteElements();
+  cqState.cardOpen = true;
+  card.classList.add('open');
+  renderCodexQuoteCard();
+}
+
+function closeCodexQuoteCard() {
+  cqState.cardOpen = false;
+  cqState.editingId = null;
+  const card = document.getElementById('agy-cq-card');
+  if (card) card.classList.remove('open');
+}
+
+function toggleCodexQuoteCard() {
+  if (cqState.cardOpen) closeCodexQuoteCard();
+  else openCodexQuoteCard();
+}
+
+function addCodexAnnotation(quote, note) {
+  const cleanQuote = String(quote || '').trim();
+  if (!cleanQuote) return null;
+  const item = {
+    id: cqState.nextId++,
+    quote: cleanQuote,
+    note: String(note || '').trim(),
+    timestamp: Date.now(),
+  };
+  cqState.items.push(item);
+  mountCodexQuoteBar();
+  syncCodexQuoteBarUI();
+  if (cqState.cardOpen) renderCodexQuoteCard();
+  return item;
+}
+
+function updateCodexAnnotation(id, patch) {
+  const target = cqState.items.find((x) => x.id === id);
+  if (!target || !patch) return false;
+  if (typeof patch.quote === 'string' && patch.quote.trim()) target.quote = patch.quote.trim();
+  if (typeof patch.note === 'string') target.note = patch.note.trim();
+  syncCodexQuoteBarUI();
+  if (cqState.cardOpen) renderCodexQuoteCard();
+  return true;
+}
+
+function removeCodexAnnotation(id) {
+  const before = cqState.items.length;
+  cqState.items = cqState.items.filter((x) => x.id !== id);
+  if (cqState.editingId === id) cqState.editingId = null;
+  syncCodexQuoteBarUI();
+  if (cqState.cardOpen) renderCodexQuoteCard();
+  return cqState.items.length !== before;
+}
+
+function clearCodexAnnotations() {
+  cqState.items = [];
+  cqState.editingId = null;
+  closeCodexQuoteCard();
+  syncCodexQuoteBarUI();
+}
+
+function syncCodexQuotePref() {
+  if (!kitPrefs.codexQuote) {
+    hideCodexSelPop();
+    hideCodexNotePop();
+    closeCodexQuoteCard();
+    const bar = document.getElementById('agy-cq-bar');
+    if (bar) bar.classList.remove('has-items');
+    return;
+  }
+  mountCodexQuoteBar();
+}
+
+function findLexicalComposerEditor() {
+  const composer = document.querySelector('.surface-composer');
+  if (!composer) return null;
+  return composer.querySelector('[data-lexical-editor="true"], [contenteditable="true"], textarea');
+}
+
+function findComposerSendButton() {
+  const composer = document.querySelector('.surface-composer');
+  if (!composer) return null;
+  const direct = composer.querySelector('button[data-testid="input-send-button"]');
+  if (direct && !direct.disabled) return direct;
+  const btns = Array.from(composer.querySelectorAll('button'));
+  for (let i = btns.length - 1; i >= 0; i--) {
+    const b = btns[i];
+    if (b.disabled) continue;
+    const label = ((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '') + ' ' + (b.getAttribute('data-testid') || '')).toLowerCase();
+    if (/stop|cancel|voice|mic|record|attach|upload|model|permission|停止|语音|上传/.test(label)) continue;
+    if (/send|submit|发送|提交/.test(label) || b.type === 'submit') return b;
+  }
+  return null;
+}
+
+function injectPrefixIntoComposer(editor, prefixText) {
+  if (!editor || !prefixText) return false;
+  try {
+    if (editor.tagName === 'TEXTAREA') {
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
+      const nextVal = prefixText + (editor.value || '');
+      if (setter) setter.call(editor, nextVal);
+      else editor.value = nextVal;
+      editor.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    }
+    editor.focus();
+    const sel = window.getSelection();
+    if (sel) {
+      const range = document.createRange();
+      range.setStart(editor, 0);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+    const beforeLen = (editor.innerText || editor.textContent || '').length;
+    let pasted = false;
+    try {
+      if (typeof DataTransfer === 'function' && typeof ClipboardEvent === 'function') {
+        const dt = new DataTransfer();
+        dt.setData('text/plain', prefixText);
+        editor.dispatchEvent(new ClipboardEvent('paste', {
+          bubbles: true,
+          cancelable: true,
+          clipboardData: dt,
+        }));
+        const afterLen = (editor.innerText || editor.textContent || '').length;
+        pasted = afterLen > beforeLen;
+      }
+    } catch (_) {
+      pasted = false;
+    }
+    if (!pasted && typeof document.execCommand === 'function') {
+      try {
+        pasted = document.execCommand('insertText', false, prefixText);
+      } catch (_) {}
+    }
+    return pasted;
+  } catch (_) {
+    return false;
+  }
+}
+
+function flushCodexQuotesAndSubmit(triggerType, originTarget) {
+  if (!kitPrefs.codexQuote || !cqState.items.length || cqState.replaying) return false;
+  const editor = findLexicalComposerEditor();
+  if (!editor) return false;
+  const existing = (editor.tagName === 'TEXTAREA' ? editor.value : (editor.innerText || editor.textContent || '')).trim();
+  const prefix = formatCodexQuotePrompt(cqState.items, existing.length > 0);
+  if (!prefix) return false;
+
+  const ok = injectPrefixIntoComposer(editor, prefix);
+  if (!ok) return false;
+
+  clearCodexAnnotations();
+  cqState.replaying = true;
+  window.requestAnimationFrame(() => {
+    try {
+      const sendBtn = (triggerType === 'click' && originTarget && originTarget.isConnected && !originTarget.disabled)
+        ? originTarget
+        : findComposerSendButton();
+      if (sendBtn) {
+        sendBtn.click();
+      } else {
+        editor.focus();
+        editor.dispatchEvent(new KeyboardEvent('keydown', {
+          key: 'Enter',
+          code: 'Enter',
+          keyCode: 13,
+          which: 13,
+          bubbles: true,
+          cancelable: true,
+        }));
+      }
+    } finally {
+      window.setTimeout(() => { cqState.replaying = false; }, 220);
+    }
+  });
+  return true;
+}
+
+function isQuotableSelectionNode(node) {
+  const el = node && (node.nodeType === 1 ? node : node.parentElement);
+  if (!el || !el.closest) return false;
+  if (el.closest(CQ_EXCLUDED_SEL_ROOT)) return false;
+  return !!el.closest('[data-quotable], [data-testid="planner-response-text"], .markdown-body, .prose, [class*="markdown"], main');
+}
+
+function handleCodexSelectionRelease() {
+  if (!kitPrefs.codexQuote) return;
+  const notePop = document.getElementById('agy-cq-note-pop');
+  if (notePop && notePop.classList.contains('open')) return;
+  const sel = window.getSelection ? window.getSelection() : null;
+  if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+    hideCodexSelPop();
+    return;
+  }
+  const text = sel.toString().trim();
+  if (text.length < 2) {
+    hideCodexSelPop();
+    return;
+  }
+  if (!isQuotableSelectionNode(sel.anchorNode) || !isQuotableSelectionNode(sel.focusNode)) {
+    hideCodexSelPop();
+    return;
+  }
+  const range = sel.getRangeAt(0);
+  const rect = range.getBoundingClientRect();
+  if (!rect || (rect.width === 0 && rect.height === 0)) {
+    hideCodexSelPop();
+    return;
+  }
+  const { selPop } = ensureCodexQuoteElements();
+  cqState.pendingQuote = text;
+  cqState.pendingAnchorRect = {
+    left: rect.left,
+    top: rect.top,
+    bottom: rect.bottom,
+    width: rect.width,
+    height: rect.height,
+  };
+  selPop.classList.add('open');
+  const w = selPop.offsetWidth || 186;
+  const h = selPop.offsetHeight || 36;
+  let top = rect.top - h - 10;
+  if (top < 52) top = rect.bottom + 10;
+  const pos = clampPopoverPos(rect.left + rect.width / 2 - w / 2, top, w, h);
+  selPop.style.left = pos.left + 'px';
+  selPop.style.top = pos.top + 'px';
+}
+
+function bindCodexQuote() {
+  if (cqState.bound) {
+    mountCodexQuoteBar();
+    return;
+  }
+  cqState.bound = true;
+  ensureCodexQuoteElements();
+  mountCodexQuoteBar();
+
+  document.addEventListener('mouseup', (e) => {
+    if (!kitPrefs.codexQuote) return;
+    if (e.target && e.target.closest && e.target.closest('#agy-cq-sel-pop, #agy-cq-note-pop, #agy-cq-card, #agy-cq-bar')) return;
+    window.setTimeout(handleCodexSelectionRelease, 16);
+  }, true);
+
+  document.addEventListener('mousedown', (e) => {
+    const t = e.target;
+    if (t && t.closest) {
+      if (!t.closest('#agy-cq-sel-pop')) hideCodexSelPop();
+      if (!t.closest('#agy-cq-note-pop, #agy-cq-sel-pop')) {
+        const np = document.getElementById('agy-cq-note-pop');
+        if (np && np.classList.contains('open')) hideCodexNotePop();
+      }
+      if (!t.closest('#agy-cq-card, #agy-cq-bar')) {
+        if (cqState.cardOpen) closeCodexQuoteCard();
+      }
+    }
+  }, true);
+
+  document.addEventListener('keydown', (e) => {
+    if (!kitPrefs.codexQuote || !cqState.items.length || cqState.replaying) return;
+    if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.isComposing || e.keyCode === 229) return;
+    const t = e.target;
+    if (!(t instanceof Element)) return;
+    const editor = t.closest('[data-lexical-editor="true"], .surface-composer [contenteditable="true"], .surface-composer textarea');
+    if (!editor) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    flushCodexQuotesAndSubmit('enter', null);
+  }, true);
+
+  document.addEventListener('click', (e) => {
+    if (!kitPrefs.codexQuote || !cqState.items.length || cqState.replaying) return;
+    const t = e.target;
+    if (!(t instanceof Element)) return;
+    const btn = t.closest('.surface-composer button');
+    if (!btn || btn.disabled) return;
+    const sendBtn = findComposerSendButton();
+    if (!sendBtn || (btn !== sendBtn && !sendBtn.contains(btn))) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    flushCodexQuotesAndSubmit('click', sendBtn);
+  }, true);
+
+  window.addEventListener('resize', () => {
+    if (cqState.cardOpen) positionCodexQuoteCard();
+  });
+}
+
+window.__AGY_CODEX_QUOTE__ = {
+  add: addCodexAnnotation,
+  update: updateCodexAnnotation,
+  remove: removeCodexAnnotation,
+  clear: clearCodexAnnotations,
+  list: () => cqState.items.map((x) => Object.assign({}, x)),
+  formatPrompt: formatCodexQuotePrompt,
+  openCard: openCodexQuoteCard,
+  closeCard: closeCodexQuoteCard,
+  mountBar: mountCodexQuoteBar,
+};
+
 window.__AGY_PULSE_FOLLOW__ = {
   resolveHostConversationState,
   syncHostConversation,
@@ -6278,6 +6910,7 @@ window.__AGY_I18N__ = {
     ensureObserver();
     syncHostConversation(false);
     mountCodexRingAndTopTheme();
+    mountCodexQuoteBar();
     mountMuseHakimi();
     layoutMuseStage();
   },
@@ -6299,5 +6932,6 @@ ensureObserver();
 mountCodexRingAndTopTheme();
 mountMuseHakimi();
 bindLocalFileContextMenu();
+bindCodexQuote();
 
 return 'AGY_MUSE_PULSE_OK';

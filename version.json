@@ -1,9 +1,9 @@
 {
-  "version": "2.1.3",
-  "tag": "v2.1.3",
-  "title": "v2.1.3：顶部圆框停靠 · 设置内实时预览 · 回底部左移避让 · Pulse 实时跟进（修复 #1-#4）",
-  "url": "https://github.com/yuhaojie217/antigravity-community-kit/releases/tag/v2.1.3",
-  "zip_url": "https://github.com/yuhaojie217/antigravity-community-kit/releases/download/v2.1.3/antigravity-community-kit-v2.1.3.zip",
-  "sha256": "7a60cf7c3040ed4a96c7801ad65108332342ffaec004f3a89de814c9187df35e",
-  "notes": "1. 新增「哈基米停靠位置」切换（对话框 / 顶部 92px 柔光圆框），并在控制中心加入实时预览卡片，无需关闭设置即可即时查看切换效果（#4）\n2. 修复哈基米遮挡滚动到底部按钮的问题：保持小人居中与右侧状态条，自动将回底部按钮移至小人左侧，极窄窗自动让位（#1）\n3. 修复工作区项目名含 Gemini/Claude 时，新建对话空态下模型选择器被项目条抢绑定的问题（#2）\n4. 修复 Gemini Pulse 额度看板不实时跟进当前对话的问题（切对话即时同步、空白新对话自动清零、支持手动 Pin 锁定）\n5. 主界面顶栏胶囊移除更新小红点，仅在控制中心「更新与关于」内提示\n6. 安装/更新器新增官方升级防掉注入体检、--repatch 一键闭环重注与桌面/开始菜单快捷方式自动保护\n7. 兼容 Antigravity 2.37+ 新版悬浮标题栏（app-logo-menu-trigger / sidebar-toggle），并新增 Ctrl+Alt+K 快捷键兜底开关控制中心"
+  "version": "2.1.4",
+  "tag": "v2.1.4",
+  "title": "v2.1.4：Codex × Claude 结构化多条批注引用 · 图片预览关闭按钮避让",
+  "url": "https://github.com/yuhaojie217/antigravity-community-kit/releases/tag/v2.1.4",
+  "zip_url": "https://github.com/yuhaojie217/antigravity-community-kit/releases/download/v2.1.4/antigravity-community-kit-v2.1.4.zip",
+  "sha256": "",
+  "notes": "1. 新增 Codex × Claude 风格「结构化多条批注引用」（控制中心可独立开关）：划词弹出圆角浮条（「添加到对话」/「直接引用」），支持输入可选评论或一键收录；统一归入输入框正上方独立胶囊区（N 条注释 ×），不再与主输入框正文并列截断；点击胶囊弹出多行白卡浮层，支持逐条编辑、删除与一键清空，发送时自动结构化打包注入 Lexical 编辑器（完整防中文 IME 回车误触）\n2. 新增「图片预览窗口关闭按钮避让」（控制中心可独立开关）：将图片预览右上角的复制 / 下载 / 关闭操作条下移 46px 避开 Windows 原生标题栏（— □ ×），放大点击热区至 40×40px 并为关闭按钮增加红色悬停高亮，彻底解决误关 Antigravity 客户端的问题"
 }
