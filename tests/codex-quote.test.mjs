@@ -48,3 +48,23 @@ test('formatCodexQuotePrompt formats pure quotes and annotated quotes cleanly', 
 
   assert.equal(fn([], true), '');
 });
+
+test('parseSentCodexQuoteText separates annotations from main user message cleanly', () => {
+  const js = fs.readFileSync(DIST_JS, 'utf8');
+  const m = js.match(/function parseSentCodexQuoteText\([\s\S]*?\n\}/);
+  assert.ok(m, 'parseSentCodexQuoteText should exist in dist/renderer.js');
+  const parseFn = vm.runInNewContext('(' + m[0] + ')');
+
+  const res = parseFn(
+    '[引用注释]\n1. 引用：“hello\nworld”\n   批注：tighten spacing\n2. 引用：“second snippet”\n\n[补充说明]\n111',
+  );
+  assert.ok(res);
+  assert.equal(res.items.length, 2);
+  assert.equal(res.items[0].quote, 'hello\nworld');
+  assert.equal(res.items[0].note, 'tighten spacing');
+  assert.equal(res.items[1].quote, 'second snippet');
+  assert.equal(res.items[1].note, '');
+  assert.equal(res.mainText, '111');
+
+  assert.equal(parseFn('plain message without marker'), null);
+});

@@ -512,7 +512,7 @@ function translateText(text) {
 const EXCLUDE_SEL =
   '[data-quotable="true"], [data-testid="planner-response-text"], .markdown-body, .prose, [class*="markdown"], [class*="prose"], [contenteditable="true"], textarea, pre, code, ' +
   '.monaco-editor, .cm-content, .hljs, .notranslate, ' +
-  '#hakimi-muse-stage, #hakimi-say, #agy-codex-ctx-btn, #agy-codex-ctx-popover, #agy-pulse-drawer, #agy-model-picker, #agy-cc-backdrop, #agy-cc-modal, #agy-cq-bar, #agy-cq-sel-pop, #agy-cq-note-pop, #agy-cq-card';
+  '#hakimi-muse-stage, #hakimi-say, #agy-codex-ctx-btn, #agy-codex-ctx-popover, #agy-pulse-drawer, #agy-model-picker, #agy-cc-backdrop, #agy-cc-modal, #agy-cq-bar, #agy-cq-sel-pop, #agy-cq-note-pop, #agy-cq-card, #agy-cq-sent-pop, .agy-cq-sent-row';
 
 const ATTRS = ['placeholder', 'data-placeholder', 'aria-placeholder', 'title', 'aria-label'];
 
@@ -2489,7 +2489,7 @@ function hasBlockingModalOpen() {
 
 const OWN_CONTROL_SEL =
   '#hakimi-muse-stage, #hakimi-say, #agy-inline-theme-btn, #agy-theme-dial-pop, #agy-cc-backdrop, #agy-cc-modal, ' +
-  '#agy-codex-ctx-btn, #agy-codex-ctx-popover, #agy-pulse-drawer, #agy-file-ctx-menu, #agy-model-picker, #agy-cq-bar, #agy-cq-sel-pop, #agy-cq-note-pop, #agy-cq-card';
+  '#agy-codex-ctx-btn, #agy-codex-ctx-popover, #agy-pulse-drawer, #agy-file-ctx-menu, #agy-model-picker, #agy-cq-bar, #agy-cq-sel-pop, #agy-cq-note-pop, #agy-cq-card, #agy-cq-sent-pop, .agy-cq-sent-row';
 const SCROLL_BTN_TESTID_RX = /scroll[-_ ]?(?:to[-_ ]?)?bottom|jump[-_ ]?(?:to[-_ ]?)?bottom|back[-_ ]?(?:to[-_ ]?)?bottom|go[-_ ]?(?:to[-_ ]?)?bottom|scroll[-_ ]?down|bottom[-_ ]?btn/i;
 const SCROLL_BTN_TEXT_RX = /scroll\s*to\s*bottom|jump\s*to\s*(?:bottom|latest)|back\s*to\s*bottom|go\s*to\s*bottom|scroll\s*down|回到底部|滚动到底部|跳到底部|跳至底部|返回底部|直达底部|最新消息/i;
 const SCROLL_BTN_EXCLUDE_ANCESTOR_SEL =
@@ -6021,6 +6021,7 @@ function ensureObserver() {
     if (needsRing || needsTheme) mountCodexRingAndTopTheme();
     else if (composer) enhanceModelTriggerButton(composer);
     if (composer && kitPrefs.codexQuote) mountCodexQuoteBar();
+    if (kitPrefs.codexQuote) enhanceSentCodexQuoteBubbles(document);
     if (composer) {
       if (composer !== observedComposerEl) bindComposerResizeObserver(composer);
       else layoutMuseStage();
@@ -6692,34 +6693,39 @@ function injectPrefixIntoComposer(editor, prefixText) {
     const sel = window.getSelection();
     if (sel) {
       const range = document.createRange();
-      range.setStart(editor, 0);
+      // Place caret inside the first leaf/text node so Lexical does not fall back to the previous caret at end
+      let firstNode = editor;
+      while (firstNode.firstChild && firstNode.firstChild.nodeType === 1 && firstNode.firstChild.tagName !== 'BR') {
+        firstNode = firstNode.firstChild;
+      }
+      if (firstNode.firstChild && firstNode.firstChild.nodeType === 3) {
+        range.setStart(firstNode.firstChild, 0);
+      } else {
+        range.setStart(firstNode, 0);
+      }
       range.collapse(true);
       sel.removeAllRanges();
       sel.addRange(range);
     }
-    const beforeLen = (editor.innerText || editor.textContent || '').length;
-    let pasted = false;
-    try {
-      if (typeof DataTransfer === 'function' && typeof ClipboardEvent === 'function') {
-        const dt = new DataTransfer();
-        dt.setData('text/plain', prefixText);
-        editor.dispatchEvent(new ClipboardEvent('paste', {
-          bubbles: true,
-          cancelable: true,
-          clipboardData: dt,
-        }));
-        const afterLen = (editor.innerText || editor.textContent || '').length;
-        pasted = afterLen > beforeLen;
-      }
-    } catch (_) {
-      pasted = false;
-    }
-    if (!pasted && typeof document.execCommand === 'function') {
+    // Single-path injection: prefer synchronous execCommand('insertText'), only fall back to paste if it returns false
+    if (typeof document.execCommand === 'function') {
       try {
-        pasted = document.execCommand('insertText', false, prefixText);
+        if (document.execCommand('insertText', false, prefixText)) {
+          return true;
+        }
       } catch (_) {}
     }
-    return pasted;
+    if (typeof DataTransfer === 'function' && typeof ClipboardEvent === 'function') {
+      const dt = new DataTransfer();
+      dt.setData('text/plain', prefixText);
+      editor.dispatchEvent(new ClipboardEvent('paste', {
+        bubbles: true,
+        cancelable: true,
+        clipboardData: dt,
+      }));
+      return true;
+    }
+    return false;
   } catch (_) {
     return false;
   }
@@ -6821,6 +6827,7 @@ function bindCodexQuote() {
   cqState.bound = true;
   ensureCodexQuoteElements();
   mountCodexQuoteBar();
+  enhanceSentCodexQuoteBubbles(document);
 
   document.addEventListener('mouseup', (e) => {
     if (!kitPrefs.codexQuote) return;
@@ -6838,6 +6845,9 @@ function bindCodexQuote() {
       }
       if (!t.closest('#agy-cq-card, #agy-cq-bar')) {
         if (cqState.cardOpen) closeCodexQuoteCard();
+      }
+      if (!t.closest('#agy-cq-sent-pop, .agy-cq-sent-pill')) {
+        closeSentCodexQuotePop();
       }
     }
   }, true);
@@ -6873,6 +6883,147 @@ function bindCodexQuote() {
   });
 }
 
+
+function parseSentCodexQuoteText(raw) {
+  if (!raw || typeof raw !== 'string') return null;
+  const text = raw.replace(/\r\n?/g, '\n');
+  const startIdx = text.indexOf('[引用注释]');
+  if (startIdx === -1) return null;
+
+  const before = text.slice(0, startIdx).trim();
+  const afterMarker = text.slice(startIdx + '[引用注释]'.length);
+  const suppIdx = afterMarker.indexOf('[补充说明]');
+  const bodyPart = (suppIdx !== -1 ? afterMarker.slice(0, suppIdx) : afterMarker).trim();
+  const afterPart = suppIdx !== -1 ? afterMarker.slice(suppIdx + '[补充说明]'.length).trim() : '';
+
+  // Parse numbered entries: "1. 引用：“...”" with optional "批注：..."
+  const items = [];
+  const rx = /(?:^|\n)\s*(\d+)\.\s*引用：[“"]([\s\S]*?)[”"](?:\s*(?:\n\s*|\s+)批注：([\s\S]*?))?(?=(?:\n\s*\d+\.\s*引用：)|$)/g;
+  let m;
+  while ((m = rx.exec(bodyPart)) !== null) {
+    const q = (m[2] || '').trim();
+    const n = (m[3] || '').trim();
+    if (q) items.push({ quote: q, note: n });
+  }
+  if (!items.length) return null;
+
+  // Clean up accidental legacy duplicate if present in afterPart
+  let cleanedAfter = afterPart;
+  if (cleanedAfter.startsWith('[引用注释]')) {
+    const lastSupp = cleanedAfter.lastIndexOf('[补充说明]');
+    cleanedAfter = lastSupp !== -1 ? cleanedAfter.slice(lastSupp + '[补充说明]'.length).trim() : '';
+  }
+
+  const mainText = [before, cleanedAfter].filter(Boolean).join('\n').trim();
+  return { items, mainText };
+}
+
+let activeSentPopPill = null;
+
+function closeSentCodexQuotePop() {
+  activeSentPopPill = null;
+  const pop = document.getElementById('agy-cq-sent-pop');
+  if (pop) pop.classList.remove('open');
+}
+
+function toggleSentCodexQuotePop(pillEl, items) {
+  let pop = document.getElementById('agy-cq-sent-pop');
+  if (!pop) {
+    pop = document.createElement('div');
+    pop.id = 'agy-cq-sent-pop';
+    pop.innerHTML = '<div class="agy-cq-list"></div>';
+    document.body.appendChild(pop);
+  }
+  if (activeSentPopPill === pillEl && pop.classList.contains('open')) {
+    closeSentCodexQuotePop();
+    return;
+  }
+  activeSentPopPill = pillEl;
+  const list = pop.querySelector('.agy-cq-list');
+  if (list) {
+    list.innerHTML = items.map((item, idx) => (
+      '<div class="agy-cq-item">' +
+        '<div class="agy-cq-idx">' + (idx + 1) + '。</div>' +
+        '<div class="agy-cq-body">' +
+          '<div class="agy-cq-lbl">所选文本:</div>' +
+          '<div class="agy-cq-quote">' + escHtml(item.quote) + '</div>' +
+          (item.note ? '<div class="agy-cq-comment">批注：' + escHtml(item.note) + '</div>' : '') +
+        '</div>' +
+      '</div>'
+    )).join('');
+  }
+  pop.classList.add('open');
+  const rect = pillEl.getBoundingClientRect();
+  const vw = window.innerWidth || 1280;
+  const vh = window.innerHeight || 720;
+  const w = Math.min(440, vw - 32);
+  const h = pop.offsetHeight || 180;
+  const left = Math.max(12, Math.min(vw - w - 12, Math.round(rect.right - w)));
+  let top = rect.top - h - 8;
+  if (top < 52) top = Math.min(vh - h - 12, Math.round(rect.bottom + 8));
+  pop.style.left = left + 'px';
+  pop.style.top = Math.max(48, Math.round(top)) + 'px';
+}
+
+function enhanceSentCodexQuoteBubbles(root) {
+  if (!kitPrefs.codexQuote) return;
+  const scope = root && root.querySelectorAll ? root : document;
+  const bubbles = scope.querySelectorAll('[data-testid="user-message-bubble"]');
+  for (let i = 0; i < bubbles.length; i++) {
+    const bubble = bubbles[i];
+    if (!bubble || bubble.getAttribute('data-agy-cq-sent') === '1') continue;
+    const raw = (bubble.innerText || bubble.textContent || '').trim();
+    if (!raw.includes('[引用注释]')) continue;
+    const parsed = parseSentCodexQuoteText(raw);
+    if (!parsed) continue;
+
+    bubble.setAttribute('data-agy-cq-sent', '1');
+    // Hide original raw text children non-destructively (safe for React reconciler)
+    Array.from(bubble.children).forEach((ch) => {
+      if (ch.classList && (ch.classList.contains('agy-cq-sent-main') || ch.classList.contains('agy-cq-sent-row'))) return;
+      const t = (ch.innerText || ch.textContent || '');
+      if (t.includes('[引用注释]')) {
+        ch.classList.add('agy-cq-raw-hidden');
+      }
+    });
+
+    // Mount the clean Codex-style pill right above the user bubble frame
+    const frame = bubble.closest('.agy-user-bubble-frame') || bubble;
+    const hostParent = frame.parentElement;
+    const row = document.createElement('div');
+    row.className = 'agy-cq-sent-row';
+    const pill = document.createElement('button');
+    pill.type = 'button';
+    pill.className = 'agy-cq-sent-pill';
+    pill.title = '点击查看已发送的引用与批注';
+    pill.innerHTML =
+      '<span class="agy-cq-pill-ico">' + CQ_ICO_BUBBLE + '</span>' +
+      '<span>' + parsed.items.length + ' 条注释</span>';
+    pill.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleSentCodexQuotePop(pill, parsed.items);
+    });
+    row.appendChild(pill);
+
+    if (hostParent) {
+      hostParent.classList.add('agy-cq-sent-host');
+      hostParent.insertBefore(row, frame);
+    } else {
+      bubble.insertBefore(row, bubble.firstChild);
+    }
+
+    if (parsed.mainText) {
+      const mainDiv = document.createElement('div');
+      mainDiv.className = 'agy-cq-sent-main';
+      mainDiv.textContent = parsed.mainText;
+      bubble.appendChild(mainDiv);
+    } else {
+      frame.classList.add('agy-cq-sent-empty-bubble');
+    }
+  }
+}
+
 window.__AGY_CODEX_QUOTE__ = {
   add: addCodexAnnotation,
   update: updateCodexAnnotation,
@@ -6883,6 +7034,8 @@ window.__AGY_CODEX_QUOTE__ = {
   openCard: openCodexQuoteCard,
   closeCard: closeCodexQuoteCard,
   mountBar: mountCodexQuoteBar,
+  parseSent: parseSentCodexQuoteText,
+  enhanceSent: enhanceSentCodexQuoteBubbles,
 };
 
 window.__AGY_PULSE_FOLLOW__ = {
@@ -6911,6 +7064,7 @@ window.__AGY_I18N__ = {
     syncHostConversation(false);
     mountCodexRingAndTopTheme();
     mountCodexQuoteBar();
+    enhanceSentCodexQuoteBubbles(document);
     mountMuseHakimi();
     layoutMuseStage();
   },
