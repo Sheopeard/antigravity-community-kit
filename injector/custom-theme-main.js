@@ -26,6 +26,11 @@ const assetDirs = [
 
 const TELEMETRY_DIR = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'gemini-pulse', 'sidecars', 'pulse');
 const TELEMETRY_PORT_FILE = path.join(TELEMETRY_DIR, 'port.txt');
+const CUSTOM_THEME_ROOT = path.join(os.homedir(), '.gemini', 'antigravity', 'custom_theme');
+const PET_BRIDGE_FILE = path.join(CUSTOM_THEME_ROOT, 'pet_bridge.json');
+const PET_PLUGIN_DIR = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'hakimi-pet');
+const PET_PLUGIN_HOST = path.join(PET_PLUGIN_DIR, 'plugin-host.js');
+const PLUGINS_CONFIG_FILE = path.join(os.homedir(), '.gemini', 'config', 'config.json');
 
 const CHANNEL = 'custom-theme:set-mode:v1';
 
@@ -34,8 +39,13 @@ const activeContents = new Set();
 let ipcReady = false;
 
 let knownTelemetryPort = null;
+let knownPetBridge = null;
+let embeddedPetHost = null;
+let embeddedPetStarting = null;
 let portWatch = null;
+let petBridgeWatch = null;
 let watchDebounce = null;
+let petBridgeDebounce = null;
 let retryTimer = null;
 let retryStep = 0;
 const RETRY_DELAYS = [500, 1000, 1500, 2000, 3000, 5000, 5000, 5000];
@@ -112,6 +122,124 @@ function pushPortToAll(port) {
     }
 }
 
+function parsePetBridgeFile() {
+    try {
+        if (!fs.existsSync(PET_BRIDGE_FILE)) return null;
+        const parsed = JSON.parse(fs.readFileSync(PET_BRIDGE_FILE, 'utf8'));
+        if (!parsed || typeof parsed !== 'object') return null;
+        const port = Number(parsed.port);
+        const token = typeof parsed.token === 'string' ? parsed.token.trim() : '';
+        if (!Number.isInteger(port) || port < 1 || port > 65535 || !token) return null;
+        return { port, token };
+    } catch (_) {
+        return null;
+    }
+}
+
+function pushPetBridgeToAll(info) {
+    const payload = info ? JSON.stringify({ port: info.port, token: info.token }) : 'null';
+    for (const wc of Array.from(activeContents)) {
+        if (!wc || (wc.isDestroyed && wc.isDestroyed())) {
+            activeContents.delete(wc);
+            continue;
+        }
+        wc.executeJavaScript(
+            `window.__agySetPetBridge && window.__agySetPetBridge(${payload});`,
+            true
+        ).catch(() => {});
+    }
+}
+
+function isPetPluginEnabled() {
+    try {
+        if (!fs.existsSync(PET_PLUGIN_HOST)) return false;
+        if (fs.existsSync(PLUGINS_CONFIG_FILE)) {
+            const cfg = JSON.parse(fs.readFileSync(PLUGINS_CONFIG_FILE, 'utf8'));
+            const entry = cfg && cfg.plugins && cfg.plugins['hakimi-pet'];
+            if (entry && entry.enabled === false) return false;
+        }
+        return true;
+    } catch (_) {
+        return fs.existsSync(PET_PLUGIN_HOST);
+    }
+}
+
+async function ensureEmbeddedPetPlugin() {
+    if (!isPetPluginEnabled()) return null;
+    if (embeddedPetHost && typeof embeddedPetHost.isRunning === 'function' && embeddedPetHost.isRunning()) {
+        return embeddedPetHost.getBridgeInfo();
+    }
+    if (embeddedPetStarting) return embeddedPetStarting;
+    embeddedPetStarting = (async () => {
+        try {
+            const mod = require(PET_PLUGIN_HOST);
+            if (!mod || typeof mod.start !== 'function') return null;
+            embeddedPetHost = mod;
+            const info = await mod.start({
+                assetsDir: path.join(PET_PLUGIN_DIR, 'assets'),
+                getTelemetryPort: () => knownTelemetryPort,
+            });
+            return info && info.port && info.token ? info : null;
+        } catch (err) {
+            console.error('[agy-theme] embedded hakimi-pet start failed:', err && err.message);
+            return null;
+        } finally {
+            embeddedPetStarting = null;
+        }
+    })();
+    return embeddedPetStarting;
+}
+
+async function refreshPetBridge() {
+    let candidate = parsePetBridgeFile();
+    if (candidate && await checkHealth(candidate.port)) {
+        const changed =
+            !knownPetBridge ||
+            knownPetBridge.port !== candidate.port ||
+            knownPetBridge.token !== candidate.token;
+        knownPetBridge = candidate;
+        if (changed) pushPetBridgeToAll(candidate);
+        return candidate;
+    }
+    // Auto-mount embedded hakimi-pet plugin inside Antigravity main process if installed & enabled
+    const embedded = await ensureEmbeddedPetPlugin();
+    if (embedded && await checkHealth(embedded.port)) {
+        const changed =
+            !knownPetBridge ||
+            knownPetBridge.port !== embedded.port ||
+            knownPetBridge.token !== embedded.token;
+        knownPetBridge = embedded;
+        if (changed) pushPetBridgeToAll(embedded);
+        return embedded;
+    }
+    if (knownPetBridge !== null) {
+        knownPetBridge = null;
+        pushPetBridgeToAll(null);
+    }
+    return null;
+}
+
+function ensurePetBridgeWatcher() {
+    if (petBridgeWatch) return;
+    try {
+        if (!fs.existsSync(CUSTOM_THEME_ROOT)) return;
+        petBridgeWatch = fs.watch(CUSTOM_THEME_ROOT, { persistent: false }, (_event, filename) => {
+            if (filename && String(filename) !== 'pet_bridge.json') return;
+            if (petBridgeDebounce) clearTimeout(petBridgeDebounce);
+            petBridgeDebounce = setTimeout(() => {
+                petBridgeDebounce = null;
+                void refreshPetBridge();
+            }, 250);
+        });
+        petBridgeWatch.on('error', () => {
+            try { petBridgeWatch.close(); } catch (_) {}
+            petBridgeWatch = null;
+        });
+    } catch (_) {
+        petBridgeWatch = null;
+    }
+}
+
 function stopRetry() {
     if (retryTimer) {
         clearTimeout(retryTimer);
@@ -179,13 +307,19 @@ exports.attach = function attach(wc) {
     activeContents.add(wc);
     ensureIpc();
     ensurePortWatcher();
+    ensurePetBridgeWatcher();
 
     wc.once('destroyed', () => {
         activeContents.delete(wc);
         if (activeContents.size === 0) {
             stopRetry();
             if (watchDebounce) { clearTimeout(watchDebounce); watchDebounce = null; }
+            if (petBridgeDebounce) { clearTimeout(petBridgeDebounce); petBridgeDebounce = null; }
             if (portWatch) { try { portWatch.close(); } catch (_) {} portWatch = null; }
+            if (petBridgeWatch) { try { petBridgeWatch.close(); } catch (_) {} petBridgeWatch = null; }
+            if (embeddedPetHost && typeof embeddedPetHost.stop === 'function') {
+                void embeddedPetHost.stop('host-windows-closed');
+            }
         }
     });
 
@@ -227,7 +361,10 @@ exports.attach = function attach(wc) {
             return;
         }
         try {
-            const port = await refreshTelemetryPort();
+            const [port, petBridge] = await Promise.all([
+                refreshTelemetryPort(),
+                refreshPetBridge(),
+            ]);
             if (gen !== generation) return;
             if (wc.isDestroyed && wc.isDestroyed()) return;
             await wc.insertCSS(css, { cssOrigin: 'user' });
@@ -237,6 +374,7 @@ exports.attach = function attach(wc) {
                 `(() => {
                     const AGY_PHRASES = ${JSON.stringify(phrases)};
                     const AGY_TELEMETRY_PORT = ${JSON.stringify(port)};
+                    const AGY_PET_BRIDGE = ${JSON.stringify(petBridge)};
                     const AGY_SAVED_PREFS = ${JSON.stringify(savedPrefs)};
                     ${js}
                 })()`,

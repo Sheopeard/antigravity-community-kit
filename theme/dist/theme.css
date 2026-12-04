@@ -1,9 +1,9 @@
 /* ============================================================
-   Antigravity · Community Multi-Art-Style Theme Engine (v1.2.0)
+   Antigravity - Community Multi-Art-Style Theme Engine (v2.2.3)
    ------------------------------------------------------------
    Zero-jank single-skeleton CSS token architecture:
-     - 6 curated art-style skins (Light & Dark):
-       google | claude | nebula | everforest | kanagawa | bauhaus
+     - 4 curated lineless flat-vector skins (each Light & Dark):
+       google | nebula | kanagawa | bauhaus
      - + off (Default Graphite Minimal reset)
    Switching themes only updates ONE attribute: html[data-agy-theme],
    zero <style> DOM rewrites, < 2ms instant switch while dragging dial.
@@ -15,363 +15,360 @@
      - Tab close buttons always clickable
    ============================================================ */
 
-/* ==================== 1. THEME TOKENS ==================== */
+/* ==================== 1. THEME TOKENS (v2.2.3: 4 art-style skins x light/dark + off) ==================== */
 
-/* 1.1 Google Dawn (Default fallback before init) */
+/* 1.0 Shared defaults (also used by off) */
+html {
+  --gs-radius: 17px;
+  --gs-radius-btn: 9px;
+  --gs-radius-card: 12px;
+  --gs-radius-row: 9px;
+  --gs-edge-w: 1.5px;
+  --gs-glass: var(--gs-side-elev);
+  --gs-glass-blur: 14px;
+  --gs-accent-2: var(--gs-accent);
+  --gs-on-accent: #ffffff;
+  --gs-code-bg: rgba(110, 118, 129, 0.12);
+  --gs-shadow-card: 0 2px 10px rgba(0, 0, 0, 0.05);
+  --gs-shadow-focus: 0 3px 14px rgba(0, 0, 0, 0.08);
+  --gs-shadow-pop: 0 6px 20px rgba(0, 0, 0, 0.11);
+  --gs-muse-edge: linear-gradient(rgba(130, 102, 210, 0.28), rgba(130, 102, 210, 0.28));
+  --gs-muse-shadow: 0 4px 12px rgba(20, 24, 42, 0.14);
+  --gs-muse-radius: 50%;
+  --gs-composer-band: none;
+}
+
+/* 1.1 Google Prism */
 :root:not([data-agy-theme]),
 html[data-agy-theme="google"] {
-  --gs-bg: #fbfdff;
-  --gs-bg-2: #f3f7fd;
-  --gs-side: #eef3fa;
-  --gs-side-elev: #ffffff;
-  --gs-side-hover: rgba(26, 115, 232, 0.08);
-  --gs-side-border: #d8e2f0;
-  --gs-side-sep: rgba(26, 56, 102, 0.09);
-  --gs-row-selected: #dfebfc;
-  --gs-row-selected-border: rgba(26, 115, 232, 0.30);
-  --gs-ink: #1b1f24;
-  --gs-ink-2: #525d6d;
-  --gs-ink-3: #64748b;
-  --gs-line: #dde5f0;
-  --gs-line-soft: #e8eef6;
-  --gs-accent: #1a73e8;
-  --gs-accent-hover: #155fc2;
-  --gs-accent-strong: #124eb3;
-  --gs-accent-soft: rgba(26, 115, 232, 0.10);
-  --gs-accent-ring: rgba(26, 115, 232, 0.26);
-  --gs-edge-soft: linear-gradient(115deg, rgba(66,133,244,0.58) 0%, rgba(234,67,53,0.48) 33%, rgba(245,178,12,0.54) 66%, rgba(52,168,83,0.50) 100%);
+  --gs-bg: #F9FBFE;
+  --gs-bg-2: #F0F4F9;
+  --gs-side: #F0F4F9;
+  --gs-side-elev: #FFFFFF;
+  --gs-glass: rgba(255,255,255,0.84);
+  --gs-side-hover: rgba(26,115,232,0.07);
+  --gs-side-border: #E1E7EF;
+  --gs-side-sep: rgba(31,31,31,0.08);
+  --gs-row-selected: #D3E3FD;
+  --gs-row-selected-border: rgba(11,87,208,0.26);
+  --gs-ink: #1F1F1F;
+  --gs-ink-2: #444746;
+  --gs-ink-3: #5F6368;
+  --gs-line: #E1E5EA;
+  --gs-line-soft: #ECEFF3;
+  --gs-accent: #1A73E8;
+  --gs-accent-hover: #0B57D0;
+  --gs-accent-strong: #0842A0;
+  --gs-accent-soft: rgba(26,115,232,0.10);
+  --gs-accent-ring: rgba(26,115,232,0.28);
+  --gs-accent-2: #0B57D0;
+  --gs-on-accent: #FFFFFF;
+  --gs-edge-soft: linear-gradient(115deg, rgba(66,133,244,0.42) 0%, rgba(234,67,53,0.34) 33%, rgba(245,178,12,0.40) 66%, rgba(52,168,83,0.38) 100%);
   --gs-edge-focus: linear-gradient(115deg, rgba(66,133,244,0.94) 0%, rgba(234,67,53,0.86) 33%, rgba(245,178,12,0.90) 66%, rgba(52,168,83,0.88) 100%);
-  --gs-ambient:
-    radial-gradient(circle at 88% 8%, rgba(66, 133, 244, 0.032) 0%, transparent 44%),
-    radial-gradient(circle at 8% 12%, rgba(251, 188, 4, 0.022) 0%, transparent 42%),
-    radial-gradient(circle at 6% 92%, rgba(52, 168, 83, 0.018) 0%, transparent 42%),
-    radial-gradient(circle at 92% 94%, rgba(234, 67, 53, 0.020) 0%, transparent 44%);
-  --gs-radius: 17px;
+  --gs-ambient: none;
+  --gs-pop-bg: #FFFFFF;
+  --gs-code-bg: #EEF3FA;
+  --gs-shadow-card: 0 4px 16px rgba(26,115,232,0.08);
+  --gs-shadow-focus: 0 8px 26px rgba(26,115,232,0.18);
+  --gs-shadow-pop: 0 8px 24px rgba(31,31,31,0.10);
+  --gs-muse-edge: conic-gradient(from 45deg, #4285F4 0 25%, #EA4335 0 50%, #FBBC04 0 75%, #34A853 0 100%);
+  --gs-muse-shadow: 0 3px 10px rgba(26,115,232,0.18);
+  --gs-composer-band: none;
+  --gs-radius: 18px;
+  --gs-radius-btn: 999px;
+  --gs-radius-card: 12px;
+  --gs-radius-row: 10px;
   --gs-edge-w: 1.5px;
-  --gs-pop-bg: #ffffff;
+  --gs-muse-radius: 50%;
+  --gs-glass-blur: 14px;
 }
 html:not([data-agy-theme])[data-agy-dark="1"],
-html[data-agy-theme="google"][data-agy-dark="1"],
 html:not([data-agy-theme]).dark,
-html[data-agy-theme="google"].dark,
 html:not([data-agy-theme])[data-theme="dark"],
-html[data-agy-theme="google"][data-theme="dark"],
 html:not([data-agy-theme]) body.theme-dark,
+html[data-agy-theme="google"][data-agy-dark="1"],
+html[data-agy-theme="google"].dark,
+html[data-agy-theme="google"][data-theme="dark"],
 html[data-agy-theme="google"] body.theme-dark {
-  --gs-bg: #10151c;
-  --gs-bg-2: #161d26;
-  --gs-side: #0b0f15;
-  --gs-side-elev: #151c26;
-  --gs-side-hover: rgba(138, 180, 248, 0.10);
-  --gs-side-border: #1f2937;
-  --gs-side-sep: rgba(148, 163, 184, 0.12);
-  --gs-row-selected: #17263d;
-  --gs-row-selected-border: rgba(138, 180, 248, 0.34);
-  --gs-ink: #e8edf4;
-  --gs-ink-2: #9aa4b2;
-  --gs-ink-3: #8391a5;
-  --gs-line: #27313f;
-  --gs-line-soft: #1d2530;
-  --gs-accent: #8ab4f8;
-  --gs-accent-hover: #aecbfa;
-  --gs-accent-strong: #c2dafc;
-  --gs-accent-soft: rgba(138, 180, 248, 0.14);
-  --gs-accent-ring: rgba(138, 180, 248, 0.32);
-  --gs-edge-soft: linear-gradient(115deg, rgba(138,180,248,0.42) 0%, rgba(242,139,130,0.34) 33%, rgba(253,214,99,0.34) 66%, rgba(129,201,149,0.36) 100%);
+  --gs-bg: #131314;
+  --gs-bg-2: #1E1F20;
+  --gs-side: #1B1B1D;
+  --gs-side-elev: #1E1F20;
+  --gs-glass: rgba(28,30,34,0.82);
+  --gs-side-hover: rgba(168,199,250,0.08);
+  --gs-side-border: #2D2F31;
+  --gs-side-sep: rgba(255,255,255,0.08);
+  --gs-row-selected: #223352;
+  --gs-row-selected-border: rgba(168,199,250,0.34);
+  --gs-ink: #E3E3E3;
+  --gs-ink-2: #C4C7C5;
+  --gs-ink-3: #8E918F;
+  --gs-line: #2D2F31;
+  --gs-line-soft: #232426;
+  --gs-accent: #A8C7FA;
+  --gs-accent-hover: #C2E7FF;
+  --gs-accent-strong: #D3E3FD;
+  --gs-accent-soft: rgba(168,199,250,0.14);
+  --gs-accent-ring: rgba(168,199,250,0.32);
+  --gs-accent-2: #C2E7FF;
+  --gs-on-accent: #062E6F;
+  --gs-edge-soft: linear-gradient(115deg, rgba(138,180,248,0.40) 0%, rgba(242,139,130,0.30) 33%, rgba(253,214,99,0.30) 66%, rgba(129,201,149,0.32) 100%);
   --gs-edge-focus: linear-gradient(115deg, rgba(138,180,248,0.85) 0%, rgba(242,139,130,0.76) 33%, rgba(253,214,99,0.76) 66%, rgba(129,201,149,0.78) 100%);
-  --gs-ambient:
-    radial-gradient(circle at 88% 8%, rgba(66, 133, 244, 0.07) 0%, transparent 46%),
-    radial-gradient(circle at 8% 12%, rgba(251, 188, 4, 0.035) 0%, transparent 44%);
-  --gs-pop-bg: #161d26;
+  --gs-ambient: none;
+  --gs-pop-bg: #1E1F20;
+  --gs-code-bg: #232A35;
+  --gs-shadow-card: 0 6px 18px rgba(0,0,0,0.38);
+  --gs-shadow-focus: 0 8px 28px rgba(168,199,250,0.16);
+  --gs-shadow-pop: 0 10px 28px rgba(0,0,0,0.45);
+  --gs-muse-edge: conic-gradient(from 45deg, #8AB4F8 0 25%, #F28B82 0 50%, #FDD663 0 75%, #81C995 0 100%);
+  --gs-muse-shadow: 0 3px 12px rgba(0,0,0,0.45);
+  --gs-composer-band: none;
 }
 
-/* 1.2 Claude Warm Paper */
-html[data-agy-theme="claude"] {
-  --gs-bg: #faf9f5;
-  --gs-bg-2: #f3efe6;
-  --gs-side: #eee9de;
-  --gs-side-elev: #fffdf9;
-  --gs-side-hover: rgba(201, 100, 66, 0.08);
-  --gs-side-border: #dcd3c4;
-  --gs-side-sep: rgba(96, 74, 52, 0.11);
-  --gs-row-selected: #f4e4dc;
-  --gs-row-selected-border: rgba(201, 100, 66, 0.32);
-  --gs-ink: #2b2723;
-  --gs-ink-2: #5d564e;
-  --gs-ink-3: #786e62;
-  --gs-line: #e2dacd;
-  --gs-line-soft: #eee8dc;
-  --gs-accent: #c96442;
-  --gs-accent-hover: #b4532f;
-  --gs-accent-strong: #9a3f21;
-  --gs-accent-soft: rgba(201, 100, 66, 0.10);
-  --gs-accent-ring: rgba(201, 100, 66, 0.25);
-  --gs-edge-soft: linear-gradient(115deg, rgba(201,100,66,0.48) 0%, rgba(217,138,92,0.42) 52%, rgba(176,126,86,0.44) 100%);
-  --gs-edge-focus: linear-gradient(115deg, rgba(201,100,66,0.92) 0%, rgba(222,125,76,0.86) 52%, rgba(186,108,66,0.88) 100%);
-  --gs-ambient: none;
-  --gs-radius: 17px;
-  --gs-edge-w: 1.5px;
-  --gs-pop-bg: #ffffff;
-}
-html[data-agy-theme="claude"][data-agy-dark="1"],
-html[data-agy-theme="claude"].dark,
-html[data-agy-theme="claude"][data-theme="dark"],
-html[data-agy-theme="claude"] body.theme-dark {
-  --gs-bg: #1d1b18;
-  --gs-bg-2: #25221e;
-  --gs-side: #151310;
-  --gs-side-elev: #25221e;
-  --gs-side-hover: rgba(224, 130, 97, 0.10);
-  --gs-side-border: #2c2823;
-  --gs-side-sep: rgba(236, 226, 210, 0.10);
-  --gs-row-selected: #33241d;
-  --gs-row-selected-border: rgba(224, 130, 97, 0.38);
-  --gs-ink: #ece7df;
-  --gs-ink-2: #aea69b;
-  --gs-ink-3: #8d857a;
-  --gs-line: #322e28;
-  --gs-line-soft: #26221d;
-  --gs-accent: #e08261;
-  --gs-accent-hover: #eb9678;
-  --gs-accent-strong: #f3ae95;
-  --gs-accent-soft: rgba(224, 130, 97, 0.14);
-  --gs-accent-ring: rgba(224, 130, 97, 0.32);
-  --gs-edge-soft: linear-gradient(115deg, rgba(224,130,97,0.42) 0%, rgba(205,148,102,0.34) 52%, rgba(176,128,92,0.36) 100%);
-  --gs-edge-focus: linear-gradient(115deg, rgba(235,144,110,0.88) 0%, rgba(224,156,106,0.80) 52%, rgba(204,122,86,0.84) 100%);
-  --gs-ambient: none;
-  --gs-pop-bg: #25221e;
-}
-
-/* 1.3 Nebula (Naimi Signature · Catppuccin Latte / Mocha) */
+/* 1.2 Nebula Sanctuary */
 html[data-agy-theme="nebula"] {
-  --gs-bg: #faf8ff;
-  --gs-bg-2: #f3eeff;
-  --gs-side: #eee8fb;
-  --gs-side-elev: #ffffff;
-  --gs-side-hover: rgba(136, 57, 239, 0.08);
-  --gs-side-border: #ddd3f5;
-  --gs-side-sep: rgba(114, 76, 186, 0.11);
-  --gs-row-selected: #e8ddff;
-  --gs-row-selected-border: rgba(136, 57, 239, 0.34);
-  --gs-ink: #231e33;
-  --gs-ink-2: #5c5376;
-  --gs-ink-3: #7c7198;
-  --gs-line: #e2daf6;
-  --gs-line-soft: #eee8fb;
-  --gs-accent: #8839ef;
-  --gs-accent-hover: #7126d8;
-  --gs-accent-strong: #5f1cb8;
-  --gs-accent-soft: rgba(136, 57, 239, 0.10);
-  --gs-accent-ring: rgba(136, 57, 239, 0.28);
-  --gs-edge-soft: linear-gradient(115deg, rgba(136,57,239,0.52) 0%, rgba(234,118,203,0.48) 54%, rgba(223,142,29,0.46) 100%);
-  --gs-edge-focus: linear-gradient(115deg, rgba(136,57,239,0.92) 0%, rgba(234,118,203,0.88) 54%, rgba(223,142,29,0.84) 100%);
-  --gs-ambient:
-    radial-gradient(circle at 88% 10%, rgba(136, 57, 239, 0.055) 0%, transparent 45%),
-    radial-gradient(circle at 10% 90%, rgba(234, 118, 203, 0.045) 0%, transparent 42%);
-  --gs-radius: 18px;
-  --gs-edge-w: 1.6px;
-  --gs-pop-bg: #ffffff;
+  --gs-bg: #F8F6FF;
+  --gs-bg-2: #F1ECFF;
+  --gs-side: #EFEAFB;
+  --gs-side-elev: #FFFFFF;
+  --gs-glass: rgba(255,253,255,0.84);
+  --gs-side-hover: rgba(124,92,230,0.08);
+  --gs-side-border: #DDD5F3;
+  --gs-side-sep: rgba(98,74,170,0.10);
+  --gs-row-selected: #E9E1FF;
+  --gs-row-selected-border: rgba(176,138,60,0.40);
+  --gs-ink: #1E1A33;
+  --gs-ink-2: #575070;
+  --gs-ink-3: #7A7396;
+  --gs-line: #E3DCF5;
+  --gs-line-soft: #EEE9FA;
+  --gs-accent: #7C5CE6;
+  --gs-accent-hover: #6845D6;
+  --gs-accent-strong: #5A3BC4;
+  --gs-accent-soft: rgba(124,92,230,0.10);
+  --gs-accent-ring: rgba(176,138,60,0.38);
+  --gs-accent-2: #B08A3C;
+  --gs-on-accent: #FFFFFF;
+  --gs-edge-soft: linear-gradient(115deg, rgba(124,92,230,0.42) 0%, rgba(201,164,92,0.46) 50%, rgba(124,92,230,0.42) 100%);
+  --gs-edge-focus: linear-gradient(115deg, rgba(124,92,230,0.90) 0%, rgba(201,164,92,0.92) 50%, rgba(124,92,230,0.90) 100%);
+  --gs-ambient: none;
+  --gs-pop-bg: #FFFFFF;
+  --gs-code-bg: #F0EAFF;
+  --gs-shadow-card: 0 4px 16px rgba(80,60,160,0.10);
+  --gs-shadow-focus: 0 0 0 1px rgba(201,164,92,0.55), 0 8px 26px rgba(124,92,230,0.18);
+  --gs-shadow-pop: 0 10px 28px rgba(60,40,130,0.12);
+  --gs-muse-edge: linear-gradient(160deg, #E9CF94, #B08A3C);
+  --gs-muse-shadow: 0 3px 12px rgba(124,92,230,0.22);
+  --gs-composer-band: none;
+  --gs-radius: 16px;
+  --gs-radius-btn: 999px;
+  --gs-radius-card: 12px;
+  --gs-radius-row: 10px;
+  --gs-edge-w: 1.5px;
+  --gs-muse-radius: 50%;
+  --gs-glass-blur: 16px;
 }
 html[data-agy-theme="nebula"][data-agy-dark="1"],
 html[data-agy-theme="nebula"].dark,
 html[data-agy-theme="nebula"][data-theme="dark"],
 html[data-agy-theme="nebula"] body.theme-dark {
-  --gs-bg: #1e1e2e;
-  --gs-bg-2: #26263a;
-  --gs-side: #181825;
-  --gs-side-elev: #242437;
-  --gs-side-hover: rgba(203, 166, 247, 0.11);
-  --gs-side-border: #313244;
-  --gs-side-sep: rgba(203, 166, 247, 0.12);
-  --gs-row-selected: #2e2645;
-  --gs-row-selected-border: rgba(203, 166, 247, 0.40);
-  --gs-ink: #cdd6f4;
-  --gs-ink-2: #a6adc8;
-  --gs-ink-3: #7f849c;
-  --gs-line: #34364a;
-  --gs-line-soft: #27283a;
-  --gs-accent: #cba6f7;
-  --gs-accent-hover: #ddc1ff;
-  --gs-accent-strong: #ebd8ff;
-  --gs-accent-soft: rgba(203, 166, 247, 0.15);
-  --gs-accent-ring: rgba(203, 166, 247, 0.34);
-  --gs-edge-soft: linear-gradient(115deg, rgba(203,166,247,0.46) 0%, rgba(245,194,231,0.40) 54%, rgba(249,226,175,0.36) 100%);
-  --gs-edge-focus: linear-gradient(115deg, rgba(203,166,247,0.90) 0%, rgba(245,194,231,0.84) 54%, rgba(249,226,175,0.80) 100%);
-  --gs-ambient: radial-gradient(circle at 86% 12%, rgba(203, 166, 247, 0.08) 0%, transparent 46%);
-  --gs-pop-bg: #242437;
+  --gs-bg: #141126;
+  --gs-bg-2: #19152E;
+  --gs-side: #110E22;
+  --gs-side-elev: #1D1936;
+  --gs-glass: rgba(26,22,48,0.80);
+  --gs-side-hover: rgba(165,134,255,0.12);
+  --gs-side-border: #2A2446;
+  --gs-side-sep: rgba(176,152,255,0.12);
+  --gs-row-selected: #2A2150;
+  --gs-row-selected-border: rgba(238,212,155,0.36);
+  --gs-ink: #F4F0FF;
+  --gs-ink-2: #B6AED6;
+  --gs-ink-3: #8E86B0;
+  --gs-line: #2C2648;
+  --gs-line-soft: #221D3B;
+  --gs-accent: #A586FF;
+  --gs-accent-hover: #BBA3FF;
+  --gs-accent-strong: #EED49B;
+  --gs-accent-soft: rgba(165,134,255,0.16);
+  --gs-accent-ring: rgba(238,212,155,0.45);
+  --gs-accent-2: #EED49B;
+  --gs-on-accent: #120E24;
+  --gs-edge-soft: linear-gradient(115deg, rgba(165,134,255,0.50) 0%, rgba(238,212,155,0.46) 50%, rgba(165,134,255,0.50) 100%);
+  --gs-edge-focus: linear-gradient(115deg, rgba(187,163,255,0.95) 0%, rgba(238,212,155,0.92) 50%, rgba(187,163,255,0.95) 100%);
+  --gs-ambient: none;
+  --gs-pop-bg: #1D1936;
+  --gs-code-bg: rgba(165,134,255,0.14);
+  --gs-shadow-card: 0 8px 24px rgba(5,3,18,0.42);
+  --gs-shadow-focus: 0 0 0 1px rgba(238,212,155,0.55), 0 0 28px rgba(165,134,255,0.30);
+  --gs-shadow-pop: 0 12px 32px rgba(5,3,18,0.55);
+  --gs-muse-edge: linear-gradient(160deg, #F4DFAE, #C9A45C);
+  --gs-muse-shadow: 0 0 0 1.5px rgba(20,17,38,0.92), 0 0 16px rgba(165,134,255,0.38);
+  --gs-composer-band: none;
 }
 
-/* 1.4 Everforest Matcha (Biophilic Forest Green) */
-html[data-agy-theme="everforest"] {
-  --gs-bg: #f6f9f4;
-  --gs-bg-2: #edf3e9;
-  --gs-side: #e7efe3;
-  --gs-side-elev: #fcfefb;
-  --gs-side-hover: rgba(58, 125, 84, 0.08);
-  --gs-side-border: #d1dfd0;
-  --gs-side-sep: rgba(45, 84, 58, 0.11);
-  --gs-row-selected: #d9ebd8;
-  --gs-row-selected-border: rgba(58, 125, 84, 0.34);
-  --gs-ink: #223026;
-  --gs-ink-2: #4f6455;
-  --gs-ink-3: #6c8272;
-  --gs-line: #d6e2d5;
-  --gs-line-soft: #e6efe5;
-  --gs-accent: #3a7d54;
-  --gs-accent-hover: #2d6844;
-  --gs-accent-strong: #225435;
-  --gs-accent-soft: rgba(58, 125, 84, 0.10);
-  --gs-accent-ring: rgba(58, 125, 84, 0.26);
-  --gs-edge-soft: linear-gradient(115deg, rgba(58,125,84,0.52) 0%, rgba(110,168,125,0.46) 55%, rgba(181,146,76,0.44) 100%);
-  --gs-edge-focus: linear-gradient(115deg, rgba(58,125,84,0.92) 0%, rgba(110,168,125,0.86) 55%, rgba(181,146,76,0.84) 100%);
-  --gs-ambient: radial-gradient(circle at 86% 10%, rgba(110, 168, 125, 0.055) 0%, transparent 46%);
-  --gs-radius: 17px;
-  --gs-edge-w: 1.5px;
-  --gs-pop-bg: #fcfefb;
-}
-html[data-agy-theme="everforest"][data-agy-dark="1"],
-html[data-agy-theme="everforest"].dark,
-html[data-agy-theme="everforest"][data-theme="dark"],
-html[data-agy-theme="everforest"] body.theme-dark {
-  --gs-bg: #232a27;
-  --gs-bg-2: #2b3430;
-  --gs-side: #1c221f;
-  --gs-side-elev: #2a332e;
-  --gs-side-hover: rgba(167, 192, 128, 0.10);
-  --gs-side-border: #38443d;
-  --gs-side-sep: rgba(167, 192, 128, 0.12);
-  --gs-row-selected: #303d34;
-  --gs-row-selected-border: rgba(167, 192, 128, 0.38);
-  --gs-ink: #d3c6aa;
-  --gs-ink-2: #9da9a0;
-  --gs-ink-3: #859289;
-  --gs-line: #3a453f;
-  --gs-line-soft: #2e3833;
-  --gs-accent: #a7c080;
-  --gs-accent-hover: #bdd498;
-  --gs-accent-strong: #d5e7b5;
-  --gs-accent-soft: rgba(167, 192, 128, 0.15);
-  --gs-accent-ring: rgba(167, 192, 128, 0.32);
-  --gs-edge-soft: linear-gradient(115deg, rgba(167,192,128,0.44) 0%, rgba(131,192,146,0.38) 55%, rgba(219,188,127,0.36) 100%);
-  --gs-edge-focus: linear-gradient(115deg, rgba(167,192,128,0.88) 0%, rgba(131,192,146,0.82) 55%, rgba(219,188,127,0.80) 100%);
-  --gs-ambient: radial-gradient(circle at 86% 12%, rgba(167, 192, 128, 0.06) 0%, transparent 46%);
-  --gs-pop-bg: #2a332e;
-}
-
-/* 1.5 Kanagawa Ukiyo-e (Lotus / Wave) */
+/* 1.3 Kanagawa Ukiyo-e */
 html[data-agy-theme="kanagawa"] {
-  --gs-bg: #f6f2e4;
-  --gs-bg-2: #ede7d3;
-  --gs-side: #e7e0cb;
-  --gs-side-elev: #fbf8ee;
-  --gs-side-hover: rgba(38, 76, 125, 0.08);
-  --gs-side-border: #d2c8ae;
-  --gs-side-sep: rgba(31, 58, 95, 0.12);
-  --gs-row-selected: #dce3ea;
-  --gs-row-selected-border: rgba(38, 76, 125, 0.34);
-  --gs-ink: #272520;
-  --gs-ink-2: #585447;
-  --gs-ink-3: #767060;
-  --gs-line: #d6ceb6;
-  --gs-line-soft: #e7e0cc;
-  --gs-accent: #264c7d;
-  --gs-accent-hover: #1c3c66;
-  --gs-accent-strong: #132c4d;
-  --gs-accent-soft: rgba(38, 76, 125, 0.10);
-  --gs-accent-ring: rgba(38, 76, 125, 0.28);
-  --gs-edge-soft: linear-gradient(115deg, rgba(31,58,95,0.56) 0%, rgba(77,105,155,0.48) 50%, rgba(204,90,59,0.52) 100%);
-  --gs-edge-focus: linear-gradient(115deg, rgba(31,58,95,0.94) 0%, rgba(77,105,155,0.88) 50%, rgba(204,90,59,0.90) 100%);
-  --gs-ambient:
-    radial-gradient(circle at 90% 10%, rgba(38, 76, 125, 0.05) 0%, transparent 46%),
-    radial-gradient(circle at 10% 90%, rgba(204, 90, 59, 0.04) 0%, transparent 44%);
-  --gs-radius: 14px;
-  --gs-edge-w: 1.6px;
-  --gs-pop-bg: #fbf8ee;
+  --gs-bg: #F7F4EA;
+  --gs-bg-2: #EFEADF;
+  --gs-side: #EFEADF;
+  --gs-side-elev: #FDFBF5;
+  --gs-glass: rgba(253,251,245,0.85);
+  --gs-side-hover: rgba(29,62,94,0.07);
+  --gs-side-border: #DDD5C3;
+  --gs-side-sep: rgba(29,62,94,0.10);
+  --gs-row-selected: #E6E0D2;
+  --gs-row-selected-border: rgba(29,62,94,0.30);
+  --gs-ink: #1F262E;
+  --gs-ink-2: #56616E;
+  --gs-ink-3: #6E7781;
+  --gs-line: #E2DBCB;
+  --gs-line-soft: #ECE6D8;
+  --gs-accent: #1D3E5E;
+  --gs-accent-hover: #15304A;
+  --gs-accent-strong: #1D3E5E;
+  --gs-accent-soft: rgba(29,62,94,0.09);
+  --gs-accent-ring: rgba(197,158,78,0.40);
+  --gs-accent-2: #C84B31;
+  --gs-on-accent: #F7F4EA;
+  --gs-edge-soft: linear-gradient(rgba(29,62,94,0.32), rgba(29,62,94,0.32));
+  --gs-edge-focus: linear-gradient(#1D3E5E, #1D3E5E);
+  --gs-ambient: none;
+  --gs-pop-bg: #FDFBF5;
+  --gs-code-bg: #EAE4D6;
+  --gs-shadow-card: 0 4px 16px rgba(21,46,71,0.10);
+  --gs-shadow-focus: 0 10px 28px rgba(21,46,71,0.18), 0 0 0 2px rgba(197,158,78,0.35);
+  --gs-shadow-pop: 0 8px 22px rgba(21,46,71,0.12);
+  --gs-muse-edge: linear-gradient(#1D3E5E, #1D3E5E);
+  --gs-muse-shadow: 0 0 0 1.5px #F7F4EA, 0 0 0 3px #1D3E5E, 0 3px 10px rgba(21,46,71,0.14);
+  --gs-composer-band: none;
+  --gs-radius: 11px;
+  --gs-radius-btn: 6px;
+  --gs-radius-card: 9px;
+  --gs-radius-row: 6px;
+  --gs-edge-w: 1.5px;
+  --gs-muse-radius: 50%;
+  --gs-glass-blur: 14px;
 }
 html[data-agy-theme="kanagawa"][data-agy-dark="1"],
 html[data-agy-theme="kanagawa"].dark,
 html[data-agy-theme="kanagawa"][data-theme="dark"],
 html[data-agy-theme="kanagawa"] body.theme-dark {
-  --gs-bg: #1f1f28;
-  --gs-bg-2: #2a2a37;
-  --gs-side: #16161d;
-  --gs-side-elev: #252531;
-  --gs-side-hover: rgba(126, 156, 216, 0.11);
-  --gs-side-border: #363646;
-  --gs-side-sep: rgba(220, 215, 186, 0.11);
-  --gs-row-selected: #2d3448;
-  --gs-row-selected-border: rgba(126, 156, 216, 0.38);
-  --gs-ink: #dcd7ba;
-  --gs-ink-2: #a6a69c;
-  --gs-ink-3: #7c7b72;
-  --gs-line: #363646;
-  --gs-line-soft: #2a2a37;
-  --gs-accent: #7e9cd8;
-  --gs-accent-hover: #9ab5e8;
-  --gs-accent-strong: #b8cdf3;
-  --gs-accent-soft: rgba(126, 156, 216, 0.15);
-  --gs-accent-ring: rgba(126, 156, 216, 0.32);
-  --gs-edge-soft: linear-gradient(115deg, rgba(126,156,216,0.46) 0%, rgba(149,127,184,0.40) 50%, rgba(228,104,118,0.42) 100%);
-  --gs-edge-focus: linear-gradient(115deg, rgba(126,156,216,0.90) 0%, rgba(149,127,184,0.84) 50%, rgba(228,104,118,0.86) 100%);
-  --gs-ambient: radial-gradient(circle at 88% 12%, rgba(126, 156, 216, 0.08) 0%, transparent 46%);
-  --gs-pop-bg: #252531;
+  --gs-bg: #1A1D26;
+  --gs-bg-2: #20242F;
+  --gs-side: #15171F;
+  --gs-side-elev: #222633;
+  --gs-glass: rgba(30,35,48,0.82);
+  --gs-side-hover: rgba(126,156,216,0.10);
+  --gs-side-border: #2C3140;
+  --gs-side-sep: rgba(220,215,186,0.09);
+  --gs-row-selected: #26324A;
+  --gs-row-selected-border: rgba(126,156,216,0.38);
+  --gs-ink: #E6E1CF;
+  --gs-ink-2: #A9A796;
+  --gs-ink-3: #807F74;
+  --gs-line: #2E3342;
+  --gs-line-soft: #242836;
+  --gs-accent: #7E9CD8;
+  --gs-accent-hover: #9AB5E8;
+  --gs-accent-strong: #B8CDF3;
+  --gs-accent-soft: rgba(126,156,216,0.14);
+  --gs-accent-ring: rgba(197,158,78,0.40);
+  --gs-accent-2: #E46876;
+  --gs-on-accent: #14161E;
+  --gs-edge-soft: linear-gradient(rgba(126,156,216,0.34), rgba(126,156,216,0.34));
+  --gs-edge-focus: linear-gradient(#7E9CD8, #7E9CD8);
+  --gs-ambient: none;
+  --gs-pop-bg: #222633;
+  --gs-code-bg: #272C3A;
+  --gs-shadow-card: 0 6px 18px rgba(0,0,0,0.36);
+  --gs-shadow-focus: 0 10px 28px rgba(0,0,0,0.40), 0 0 0 2px rgba(197,158,78,0.35);
+  --gs-shadow-pop: 0 10px 28px rgba(0,0,0,0.45);
+  --gs-muse-edge: linear-gradient(#7E9CD8, #7E9CD8);
+  --gs-muse-shadow: 0 0 0 1.5px #1A1D26, 0 0 0 3px #7E9CD8, 0 3px 12px rgba(0,0,0,0.4);
+  --gs-composer-band: none;
 }
 
-/* 1.6 Bauhaus Print (Modernist Primary Geometric) */
+/* 1.4 Bauhaus Print */
 html[data-agy-theme="bauhaus"] {
-  --gs-bg: #f4f1ea;
-  --gs-bg-2: #ebe6db;
-  --gs-side: #e7e1d4;
-  --gs-side-elev: #fbf9f4;
-  --gs-side-hover: rgba(209, 52, 41, 0.08);
-  --gs-side-border: #2a2926;
-  --gs-side-sep: rgba(17, 17, 17, 0.16);
-  --gs-row-selected: #f7e6a8;
-  --gs-row-selected-border: #1d1d1b;
-  --gs-ink: #111111;
-  --gs-ink-2: #3d3b38;
-  --gs-ink-3: #635f59;
-  --gs-line: #c9c2b4;
-  --gs-line-soft: #ded8cb;
-  --gs-accent: #d13429;
-  --gs-accent-hover: #b3261c;
-  --gs-accent-strong: #921b13;
-  --gs-accent-soft: rgba(209, 52, 41, 0.11);
-  --gs-accent-ring: rgba(209, 52, 41, 0.28);
-  --gs-edge-soft: linear-gradient(90deg, rgba(209,52,41,0.72) 0%, rgba(209,52,41,0.72) 33%, rgba(234,179,8,0.78) 33%, rgba(234,179,8,0.78) 66%, rgba(29,78,216,0.72) 66%, rgba(29,78,216,0.72) 100%);
-  --gs-edge-focus: linear-gradient(90deg, #d13429 0%, #d13429 33%, #eab308 33%, #eab308 66%, #1d4ed8 66%, #1d4ed8 100%);
+  --gs-bg: #F6F4EE;
+  --gs-bg-2: #EBE7DD;
+  --gs-side: #EBE7DD;
+  --gs-side-elev: #FFFFFF;
+  --gs-glass: rgba(255,255,255,0.88);
+  --gs-side-hover: rgba(26,26,26,0.05);
+  --gs-side-border: #1E1E1E;
+  --gs-side-sep: rgba(26,26,26,0.14);
+  --gs-row-selected: #F3E3A0;
+  --gs-row-selected-border: #1E1E1E;
+  --gs-ink: #1A1A1A;
+  --gs-ink-2: #5A5750;
+  --gs-ink-3: #6B675F;
+  --gs-line: #CFC9BC;
+  --gs-line-soft: #E2DDD1;
+  --gs-accent: #1E56A0;
+  --gs-accent-hover: #17447F;
+  --gs-accent-strong: #1A1A1A;
+  --gs-accent-soft: rgba(30,86,160,0.10);
+  --gs-accent-ring: rgba(217,56,41,0.35);
+  --gs-accent-2: #D93829;
+  --gs-on-accent: #FFFFFF;
+  --gs-edge-soft: linear-gradient(#1E1E1E, #1E1E1E);
+  --gs-edge-focus: linear-gradient(#1E1E1E, #1E1E1E);
   --gs-ambient: none;
-  --gs-radius: 9px;
-  --gs-edge-w: 2px;
-  --gs-pop-bg: #fbf9f4;
+  --gs-pop-bg: #FFFFFF;
+  --gs-code-bg: #ECE8DD;
+  --gs-shadow-card: 3px 3px 0 rgba(26,26,26,0.13);
+  --gs-shadow-focus: 5px 5px 0 rgba(26,26,26,0.22);
+  --gs-shadow-pop: 4px 4px 0 rgba(26,26,26,0.18);
+  --gs-muse-edge: linear-gradient(#1E1E1E, #1E1E1E);
+  --gs-muse-shadow: 2px 2px 0 rgba(26,26,26,0.22);
+  --gs-composer-band: linear-gradient(90deg, #D93829 0 26%, #E8B931 26% 48%, #1E56A0 48% 100%);
+  --gs-radius: 4px;
+  --gs-radius-btn: 3px;
+  --gs-radius-card: 4px;
+  --gs-radius-row: 2px;
+  --gs-edge-w: 1.5px;
+  --gs-muse-radius: 4px;
+  --gs-glass-blur: 10px;
 }
 html[data-agy-theme="bauhaus"][data-agy-dark="1"],
 html[data-agy-theme="bauhaus"].dark,
 html[data-agy-theme="bauhaus"][data-theme="dark"],
 html[data-agy-theme="bauhaus"] body.theme-dark {
-  --gs-bg: #141413;
-  --gs-bg-2: #1d1d1b;
-  --gs-side: #0e0e0d;
-  --gs-side-elev: #1b1b19;
-  --gs-side-hover: rgba(242, 197, 61, 0.10);
-  --gs-side-border: #3d3b36;
-  --gs-side-sep: rgba(244, 241, 234, 0.13);
-  --gs-row-selected: #2e2816;
-  --gs-row-selected-border: #f2c53d;
-  --gs-ink: #f4f1ea;
-  --gs-ink-2: #b9b4a8;
-  --gs-ink-3: #8c877c;
-  --gs-line: #33312d;
-  --gs-line-soft: #252420;
-  --gs-accent: #ef4444;
-  --gs-accent-hover: #f87171;
-  --gs-accent-strong: #f2c53d;
-  --gs-accent-soft: rgba(239, 68, 68, 0.16);
-  --gs-accent-ring: rgba(242, 197, 61, 0.34);
-  --gs-edge-soft: linear-gradient(90deg, rgba(239,68,68,0.68) 0%, rgba(239,68,68,0.68) 33%, rgba(242,197,61,0.72) 33%, rgba(242,197,61,0.72) 66%, rgba(59,130,246,0.68) 66%, rgba(59,130,246,0.68) 100%);
-  --gs-edge-focus: linear-gradient(90deg, #ef4444 0%, #ef4444 33%, #f2c53d 33%, #f2c53d 66%, #3b82f6 66%, #3b82f6 100%);
+  --gs-bg: #161615;
+  --gs-bg-2: #1E1E1C;
+  --gs-side: #111110;
+  --gs-side-elev: #1F1F1D;
+  --gs-glass: rgba(31,31,29,0.86);
+  --gs-side-hover: rgba(244,241,234,0.06);
+  --gs-side-border: #4A4842;
+  --gs-side-sep: rgba(244,241,234,0.12);
+  --gs-row-selected: #2E2816;
+  --gs-row-selected-border: #E8B931;
+  --gs-ink: #F4F1EA;
+  --gs-ink-2: #B9B4A8;
+  --gs-ink-3: #8C877C;
+  --gs-line: #36342F;
+  --gs-line-soft: #262522;
+  --gs-accent: #5B8FD6;
+  --gs-accent-hover: #7BA6E2;
+  --gs-accent-strong: #E8B931;
+  --gs-accent-soft: rgba(91,143,214,0.16);
+  --gs-accent-ring: rgba(232,185,49,0.40);
+  --gs-accent-2: #E5533F;
+  --gs-on-accent: #FFFFFF;
+  --gs-edge-soft: linear-gradient(#CFC9BC, #CFC9BC);
+  --gs-edge-focus: linear-gradient(#F4F1EA, #F4F1EA);
   --gs-ambient: none;
-  --gs-pop-bg: #1b1b19;
+  --gs-pop-bg: #1F1F1D;
+  --gs-code-bg: #2A2926;
+  --gs-shadow-card: 3px 3px 0 rgba(0,0,0,0.55);
+  --gs-shadow-focus: 5px 5px 0 rgba(0,0,0,0.60);
+  --gs-shadow-pop: 4px 4px 0 rgba(0,0,0,0.55);
+  --gs-muse-edge: linear-gradient(#F4F1EA, #F4F1EA);
+  --gs-muse-shadow: 2px 2px 0 rgba(0,0,0,0.6);
+  --gs-composer-band: linear-gradient(90deg, #E5533F 0 26%, #E8B931 26% 48%, #5B8FD6 48% 100%);
 }
 
 /* 1.7 Off (Default Minimal Graphite Reset) */
@@ -541,7 +538,7 @@ html:not([data-agy-theme="off"]) div[role="navigation"].bg-sidebar span.text-xs 
 /* Sidebar Quick Actions & Rows */
 div[role="navigation"] button.agy-button-custom,
 div[role="navigation"] a.agy-button-custom:not([data-testid="new-conversation-button"]) {
-  border-radius: 9px !important;
+  border-radius: var(--gs-radius-row) !important;
   transition: background-color 0.12s ease, color 0.12s ease !important;
 }
 div[role="navigation"] button.agy-button-custom:hover,
@@ -554,7 +551,7 @@ div[role="navigation"] a.agy-button-custom:not([data-testid="new-conversation-bu
 div[data-testid="conversation-row-sidebar"] {
   position: relative !important;
   border: none !important;
-  border-radius: 9px !important;
+  border-radius: var(--gs-radius-row) !important;
   margin: 1.5px 6px !important;
   padding: 6px 10px !important;
   transition: background-color 0.12s ease, color 0.12s ease !important;
@@ -592,29 +589,44 @@ div[data-testid="conversation-row-sidebar"] .agy-row-actions {
   background: linear-gradient(to right, transparent 0%, var(--row-bg) 32%) !important;
 }
 
-/* New Conversation Pill with Zero-Mask Gradient Border */
+/* New Conversation: neutral structural button (v2.2: theme highlight reserved for composer + active row) */
 a[data-testid="new-conversation-button"] {
   position: relative !important;
-  border-radius: var(--gs-radius) !important;
-  background:
-    linear-gradient(var(--gs-side-elev), var(--gs-side-elev)) padding-box,
-    var(--gs-edge-soft) border-box !important;
-  border: var(--gs-edge-w) solid transparent !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06) !important;
-  color: var(--gs-accent) !important;
+  border-radius: var(--gs-radius-btn) !important;
+  background: var(--gs-side-elev) !important;
+  border: 1px solid var(--gs-line) !important;
+  box-shadow: none !important;
+  color: var(--gs-ink) !important;
   font-weight: 600 !important;
   height: 36px !important;
-  transition: background 0.14s ease, box-shadow 0.16s ease !important;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease, transform 0.14s ease !important;
 }
 a[data-testid="new-conversation-button"]::before {
   display: none !important;
   content: none !important;
 }
 a[data-testid="new-conversation-button"]:hover {
-  background:
-    linear-gradient(var(--gs-side-elev), var(--gs-side-elev)) padding-box,
-    var(--gs-edge-focus) border-box !important;
-  box-shadow: 0 2px 8px var(--gs-accent-soft) !important;
+  background: var(--gs-side-elev) !important;
+  border-color: var(--gs-row-selected-border) !important;
+  color: var(--gs-accent) !important;
+  box-shadow: var(--gs-shadow-card) !important;
+}
+html[data-agy-theme="bauhaus"] a[data-testid="new-conversation-button"] {
+  border: 1.5px solid var(--gs-side-border) !important;
+  box-shadow: 2px 2px 0 rgba(26, 26, 26, 0.18) !important;
+}
+html[data-agy-theme="bauhaus"] a[data-testid="new-conversation-button"]:hover {
+  transform: translate(-1px, -1px) !important;
+  box-shadow: 3px 3px 0 rgba(26, 26, 26, 0.22) !important;
+}
+html[data-agy-theme="kanagawa"]:not([data-agy-dark="1"]) a[data-testid="new-conversation-button"] {
+  background: var(--gs-accent) !important;
+  border-color: var(--gs-accent-hover) !important;
+  color: var(--gs-on-accent) !important;
+}
+html[data-agy-theme="kanagawa"]:not([data-agy-dark="1"]) a[data-testid="new-conversation-button"]:hover {
+  background: var(--gs-accent-hover) !important;
+  color: var(--gs-on-accent) !important;
 }
 
 /* Main Surface (O(1) attr selectors, zero :has()) */
@@ -632,16 +644,20 @@ html:not([data-agy-theme="off"]) div.pointer-events-none.absolute.bottom-0.z-10.
   display: none !important;
 }
 
-/* Composer with Zero-Mask Gradient Border (fast under Windows software compositing) */
+/* Composer: frosted-glass floating dock sitting cleanly ABOVE #agy-art-layer */
 .surface-composer {
   position: relative !important;
+  z-index: 12 !important;
   background:
-    linear-gradient(var(--gs-side-elev), var(--gs-side-elev)) padding-box,
+    linear-gradient(var(--gs-glass), var(--gs-glass)) padding-box,
     var(--gs-edge-soft) border-box !important;
   border: var(--gs-edge-w) solid transparent !important;
   padding: 0 !important;
   border-radius: var(--gs-radius) !important;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05) !important;
+  box-shadow: var(--gs-shadow-card) !important;
+  backdrop-filter: blur(var(--gs-glass-blur)) saturate(1.22) !important;
+  -webkit-backdrop-filter: blur(var(--gs-glass-blur)) saturate(1.22) !important;
+  transition: box-shadow 0.18s ease !important;
 }
 .surface-composer::after {
   display: none !important;
@@ -649,15 +665,28 @@ html:not([data-agy-theme="off"]) div.pointer-events-none.absolute.bottom-0.z-10.
 }
 .surface-composer:focus-within {
   background:
-    linear-gradient(var(--gs-side-elev), var(--gs-side-elev)) padding-box,
+    linear-gradient(var(--gs-glass), var(--gs-glass)) padding-box,
     var(--gs-edge-focus) border-box !important;
-  box-shadow: 0 3px 14px var(--gs-accent-soft) !important;
+  box-shadow: var(--gs-shadow-focus) !important;
 }
 .surface-composer-card {
-  background: var(--gs-side-elev) !important;
+  background: var(--gs-composer-band) top left / 100% 3.5px no-repeat !important;
+  background-color: transparent !important;
   border: none !important;
-  border-radius: calc(var(--gs-radius) - 1.5px) !important;
+  border-radius: calc(var(--gs-radius) - var(--gs-edge-w)) !important;
   box-shadow: none !important;
+}
+html[data-agy-motion="off"] .surface-composer {
+  background:
+    linear-gradient(var(--gs-side-elev), var(--gs-side-elev)) padding-box,
+    var(--gs-edge-soft) border-box !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-agy-motion="off"] .surface-composer:focus-within {
+  background:
+    linear-gradient(var(--gs-side-elev), var(--gs-side-elev)) padding-box,
+    var(--gs-edge-focus) border-box !important;
 }
 html:not([data-agy-theme="off"]) .surface-composer-card p.pointer-events-none {
   color: var(--gs-ink-3) !important;
@@ -687,7 +716,7 @@ html:not([data-agy-theme="off"]) button[data-testid="input-send-button"],
 html:not([data-agy-theme="off"]) .surface-composer button[aria-label*="Send"],
 html:not([data-agy-theme="off"]) .surface-composer button[aria-label*="发送"] {
   background: var(--gs-accent) !important;
-  color: #ffffff !important;
+  color: var(--gs-on-accent) !important;
   background-image: none !important;
   transition: background 0.16s ease !important;
 }
@@ -744,8 +773,8 @@ html:not([data-agy-theme="off"]) [data-radix-menu-content],
 html:not([data-agy-theme="off"]) div[class*="dropdown-content"],
 html:not([data-agy-theme="off"]) div[class*="popover-content"] {
   border: 1px solid var(--gs-line) !important;
-  border-radius: 12px !important;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.11) !important;
+  border-radius: var(--gs-radius-card) !important;
+  box-shadow: var(--gs-shadow-pop) !important;
 }
 html:not([data-agy-theme="off"]) [role="menuitem"]:hover,
 html:not([data-agy-theme="off"]) [role="menuitemradio"]:hover,
@@ -770,8 +799,8 @@ html:not([data-agy-theme="off"]) [data-radix-tooltip-content] * {
 html:not([data-agy-theme="off"]) [role="dialog"],
 html:not([data-agy-theme="off"]) .settings-modal-container {
   border: 1px solid var(--gs-line) !important;
-  border-radius: 16px !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16) !important;
+  border-radius: calc(var(--gs-radius-card) + 4px) !important;
+  box-shadow: var(--gs-shadow-pop) !important;
 }
 html:not([data-agy-theme="off"]) .settings-modal-container aside,
 html:not([data-agy-theme="off"]) .settings-modal-container div[class*="sidebar"],
@@ -919,3 +948,1420 @@ html:not(#_) [role="listbox"].agy-native-model-stealth {
   transition: none !important;
   animation: none !important;
 }
+
+/* ==================== 6. v2.2.3 DEDICATED ART LAYER (#agy-art-layer) ==================== */
+.agy-art-host {
+  position: relative !important;
+  isolation: isolate;
+}
+.agy-art-above {
+  position: relative !important;
+  z-index: 12 !important;
+}
+#agy-art-layer {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 1 !important;
+  pointer-events: none !important;
+  overflow: hidden !important;
+  contain: layout paint !important;
+  opacity: 0.92 !important;
+  mix-blend-mode: multiply !important;
+  transition: opacity 280ms ease !important;
+}
+html[data-agy-dark="1"] #agy-art-layer,
+html.dark #agy-art-layer,
+html[data-theme="dark"] #agy-art-layer,
+body.theme-dark #agy-art-layer {
+  mix-blend-mode: lighten !important;
+}
+/* Nebula manages its own independent center/perimeter opacity (no blend-mode washout) */
+html[data-agy-theme="nebula"] #agy-art-layer {
+  mix-blend-mode: normal !important;
+  opacity: 1 !important;
+}
+html[data-agy-theme="off"] #agy-art-layer,
+html[data-agy-scope="minimal"] #agy-art-layer,
+html[data-agy-browser-hole="1"] #agy-art-layer {
+  display: none !important;
+}
+/* Chat-mode fade for google / kanagawa / bauhaus */
+html[data-agy-chat="1"] #agy-art-layer { opacity: 0.18 !important; }
+html[data-agy-theme="kanagawa"][data-agy-chat="1"] #agy-art-layer { opacity: 0.20 !important; }
+html[data-agy-theme="bauhaus"][data-agy-chat="1"] #agy-art-layer { opacity: 0.20 !important; }
+html[data-agy-dark="1"][data-agy-theme="google"][data-agy-chat="1"] #agy-art-layer { opacity: 0.16 !important; }
+html[data-agy-dark="1"][data-agy-theme="kanagawa"][data-agy-chat="1"] #agy-art-layer { opacity: 0.18 !important; }
+html[data-agy-theme="nebula"][data-agy-chat="1"] #agy-art-layer { opacity: 1 !important; }
+
+#agy-art-layer .agy-art-scene {
+  position: absolute !important;
+  inset: 0 !important;
+  display: none !important;
+  pointer-events: none !important;
+}
+html:not([data-agy-theme]) #agy-art-layer .agy-art-google,
+html[data-agy-theme="google"] #agy-art-layer .agy-art-google,
+html[data-agy-theme="nebula"] #agy-art-layer .agy-art-nebula,
+html[data-agy-theme="kanagawa"] #agy-art-layer .agy-art-kanagawa,
+html[data-agy-theme="bauhaus"] #agy-art-layer .agy-art-bauhaus {
+  display: block !important;
+}
+
+/* 6.1 Google Prism */
+#agy-art-layer .agy-art-google .art-g-ice {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: min(340px, 34%) !important;
+  height: auto !important;
+}
+#agy-art-layer .agy-art-google .art-g-prism {
+  position: absolute !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: min(520px, 50%) !important;
+  height: auto !important;
+}
+html[data-agy-dark="1"] #agy-art-layer .agy-art-google,
+html.dark #agy-art-layer .agy-art-google,
+body.theme-dark #agy-art-layer .agy-art-google {
+  opacity: 0.65 !important;
+}
+
+/* 6.2 Nebula Sanctuary: TWO independent layers (center figure fades to 0.11 in chat;
+   perimeter Hakimi-themed celestial charms stay gently visible in wide side margins!) */
+#agy-art-layer .agy-art-nebula {
+  --nb-gold: #B88F3C;
+  --nb-gold-soft: rgba(184, 143, 60, 0.28);
+  --nb-lav: #8B72E8;
+  --nb-pink: #E694C2;
+  --nb-deep: #3B2F68;
+  --nb-cat: #2A204C;
+  --nb-star: #E6C16E;
+}
+html[data-agy-dark="1"] #agy-art-layer .agy-art-nebula,
+html.dark #agy-art-layer .agy-art-nebula,
+body.theme-dark #agy-art-layer .agy-art-nebula {
+  --nb-gold: #EED49B;
+  --nb-gold-soft: rgba(238, 212, 155, 0.24);
+  --nb-lav: #9E86FF;
+  --nb-pink: #F2A8D0;
+  --nb-deep: #2B2152;
+  --nb-cat: #120E24;
+  --nb-star: #F7E1A8;
+}
+#agy-art-layer .agy-art-nebula .art-n-center {
+  position: absolute !important;
+  inset: 0 !important;
+  opacity: 0.78 !important;
+  transition: opacity 280ms ease !important;
+}
+html[data-agy-dark="1"] #agy-art-layer .agy-art-nebula .art-n-center,
+html.dark #agy-art-layer .agy-art-nebula .art-n-center,
+body.theme-dark #agy-art-layer .agy-art-nebula .art-n-center {
+  opacity: 0.88 !important;
+}
+html[data-agy-chat="1"] #agy-art-layer .agy-art-nebula .art-n-center {
+  opacity: 0.10 !important;
+}
+html[data-agy-dark="1"][data-agy-chat="1"] #agy-art-layer .agy-art-nebula .art-n-center,
+html.dark[data-agy-chat="1"] #agy-art-layer .agy-art-nebula .art-n-center,
+html[data-agy-chat="1"] body.theme-dark #agy-art-layer .agy-art-nebula .art-n-center {
+  opacity: 0.12 !important;
+}
+#agy-art-layer .agy-art-nebula .art-n-figure {
+  display: block !important;
+  position: absolute !important;
+  left: 50% !important;
+  top: calc(46% - 34px) !important;
+  transform: translate(-50%, -50%) !important;
+  height: min(76%, 620px) !important;
+  width: auto !important;
+  max-width: 88% !important;
+  object-fit: contain !important;
+  image-rendering: auto !important;
+}
+
+/* Perimeter layer: 100% original Hakimi outfit-derived SVG ornaments; fades TOGETHER with center in chat mode! */
+#agy-art-layer .agy-art-nebula .art-n-perimeter {
+  position: absolute !important;
+  inset: 0 !important;
+  opacity: 0.88 !important;
+  transition: opacity 280ms ease !important;
+}
+html[data-agy-chat="1"] #agy-art-layer .agy-art-nebula .art-n-perimeter {
+  opacity: 0.22 !important;
+}
+html[data-agy-dark="1"][data-agy-chat="1"] #agy-art-layer .agy-art-nebula .art-n-perimeter,
+html.dark[data-agy-chat="1"] #agy-art-layer .agy-art-nebula .art-n-perimeter,
+html[data-agy-chat="1"] body.theme-dark #agy-art-layer .agy-art-nebula .art-n-perimeter {
+  opacity: 0.26 !important;
+}
+/* Sanctuary golden hairline border frame */
+#agy-art-layer .agy-art-nebula .art-n-frame {
+  position: absolute !important;
+  inset: 14px 16px 14px 16px !important;
+  border: 1px solid var(--nb-gold-soft) !important;
+  border-radius: 10px !important;
+}
+#agy-art-layer .agy-art-nebula .art-n-tl {
+  position: absolute !important;
+  top: 10px !important;
+  left: 12px !important;
+  width: min(176px, 16vw) !important;
+  height: auto !important;
+}
+#agy-art-layer .agy-art-nebula .art-n-midl {
+  position: absolute !important;
+  top: 46% !important;
+  left: 24px !important;
+  transform: translateY(-50%) !important;
+  width: min(104px, 10vw) !important;
+  height: auto !important;
+}
+#agy-art-layer .agy-art-nebula .art-n-bl {
+  position: absolute !important;
+  bottom: 14px !important;
+  left: 16px !important;
+  width: min(184px, 16.5vw) !important;
+  height: auto !important;
+}
+#agy-art-layer .agy-art-nebula .art-n-tr {
+  position: absolute !important;
+  top: 10px !important;
+  right: 14px !important;
+  width: min(168px, 15.5vw) !important;
+  height: auto !important;
+}
+#agy-art-layer .agy-art-nebula .art-n-br {
+  position: absolute !important;
+  bottom: 24px !important;
+  right: 22px !important;
+  width: min(130px, 12vw) !important;
+  height: auto !important;
+}
+/* Auto-hide side charms on narrow windows so they never crowd chat text */
+@media (max-width: 1020px) {
+  #agy-art-layer .agy-art-nebula .art-n-midl,
+  #agy-art-layer .agy-art-nebula .art-n-bl,
+  #agy-art-layer .agy-art-nebula .art-n-br { opacity: 0 !important; }
+}
+@media (max-width: 820px) {
+  #agy-art-layer .agy-art-nebula .art-n-perimeter { opacity: 0 !important; }
+}
+
+/* 6.3 Kanagawa Ukiyo-e */
+#agy-art-layer .agy-art-kanagawa {
+  --kn-far: #7D96AE;
+  --kn-crest: #1D3E5E;
+  --kn-mid: #5E7B96;
+  --kn-front: #152E47;
+  --kn-foam: #F7F4EA;
+  --kn-sun: #C84B31;
+  --kn-gold: #C59E4E;
+}
+html[data-agy-dark="1"] #agy-art-layer .agy-art-kanagawa,
+html.dark #agy-art-layer .agy-art-kanagawa,
+body.theme-dark #agy-art-layer .agy-art-kanagawa {
+  --kn-far: #384F70;
+  --kn-crest: #4A6F99;
+  --kn-mid: #314663;
+  --kn-front: #22324A;
+  --kn-foam: #9DB7D8;
+  --kn-sun: #D95B43;
+  --kn-gold: #C59E4E;
+}
+#agy-art-layer .agy-art-kanagawa .art-k-seigaiha {
+  position: absolute !important;
+  inset: 42% 0 0 0 !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='28' viewBox='0 0 56 28'%3E%3Cg fill='none' stroke='%231D3E5E' stroke-opacity='0.09' stroke-width='1'%3E%3Cpath d='M0 28a28 28 0 0 1 56 0M7 28a21 21 0 0 1 42 0M14 28a14 14 0 0 1 28 0M21 28a7 7 0 0 1 14 0'/%3E%3Cpath d='M-28 14a28 28 0 0 1 56 0M-21 14a21 21 0 0 1 42 0M-14 14a14 14 0 0 1 28 0M28 14a28 28 0 0 1 56 0M35 14a21 21 0 0 1 42 0M42 14a14 14 0 0 1 28 0'/%3E%3C/g%3E%3C/svg%3E") !important;
+  background-size: 56px 28px !important;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 55%) !important;
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 55%) !important;
+}
+html[data-agy-dark="1"] #agy-art-layer .agy-art-kanagawa .art-k-seigaiha,
+html.dark #agy-art-layer .agy-art-kanagawa .art-k-seigaiha,
+body.theme-dark #agy-art-layer .agy-art-kanagawa .art-k-seigaiha {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='28' viewBox='0 0 56 28'%3E%3Cg fill='none' stroke='%237E9CD8' stroke-opacity='0.14' stroke-width='1'%3E%3Cpath d='M0 28a28 28 0 0 1 56 0M7 28a21 21 0 0 1 42 0M14 28a14 14 0 0 1 28 0M21 28a7 7 0 0 1 14 0'/%3E%3Cpath d='M-28 14a28 28 0 0 1 56 0M-21 14a21 21 0 0 1 42 0M-14 14a14 14 0 0 1 28 0M28 14a28 28 0 0 1 56 0M35 14a21 21 0 0 1 42 0M42 14a14 14 0 0 1 28 0'/%3E%3C/g%3E%3C/svg%3E") !important;
+}
+#agy-art-layer .agy-art-kanagawa .art-k-sun {
+  position: absolute !important;
+  top: 56px !important;
+  right: 5% !important;
+  width: min(300px, 34%) !important;
+  height: auto !important;
+}
+#agy-art-layer .agy-art-kanagawa .art-k-waves {
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100% !important;
+  height: min(32%, 250px) !important;
+}
+#agy-art-layer .agy-art-kanagawa .art-k-seal {
+  position: absolute !important;
+  top: 64px !important;
+  left: 26px !important;
+  padding: 5px 4px !important;
+  border: 1.5px solid #C84B31 !important;
+  border-radius: 3px !important;
+  color: #C84B31 !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  line-height: 1.15 !important;
+  writing-mode: vertical-rl !important;
+  letter-spacing: 0.14em !important;
+  opacity: 0.72 !important;
+}
+
+/* 6.4 Bauhaus Geometric + Architectural Dots + Precision Margin Ticks */
+#agy-art-layer .agy-art-bauhaus {
+  --bh-stroke: #1A1A1A;
+  background-image: radial-gradient(rgba(26, 26, 26, 0.13) 1px, transparent 1.2px) !important;
+  background-size: 22px 22px !important;
+}
+html[data-agy-dark="1"] #agy-art-layer .agy-art-bauhaus,
+html.dark #agy-art-layer .agy-art-bauhaus,
+body.theme-dark #agy-art-layer .agy-art-bauhaus {
+  --bh-stroke: #F4F1EA;
+  background-image: radial-gradient(rgba(244, 241, 234, 0.11) 1px, transparent 1.2px) !important;
+}
+#agy-art-layer .agy-art-bauhaus .art-b-geo {
+  position: absolute !important;
+  left: 50% !important;
+  top: calc(44% - 28px) !important;
+  transform: translate(-50%, -50%) !important;
+  width: min(560px, 76%) !important;
+  height: auto !important;
+}
+#agy-art-layer .agy-art-bauhaus .art-b-corners {
+  position: absolute !important;
+  inset: 14px 16px !important;
+  border: 1px solid rgba(26, 26, 26, 0.08) !important;
+}
+html[data-agy-dark="1"] #agy-art-layer .agy-art-bauhaus .art-b-corners,
+html.dark #agy-art-layer .agy-art-bauhaus .art-b-corners {
+  border-color: rgba(244, 241, 234, 0.09) !important;
+}
+
+/* ==================== 7. v2.2.3 TOPBAR, THEME BUTTON & MUSE TOP SAFE ZONE ==================== */
+html:not([data-agy-theme="off"]):not([data-agy-scope="minimal"]) [data-testid="title-menu-bar"],
+html:not([data-agy-theme="off"]):not([data-agy-scope="minimal"]) .agy-titlebar-themed {
+  position: relative !important;
+  background-color: var(--gs-side) !important;
+  color: var(--gs-ink) !important;
+  border-bottom: 1px solid var(--gs-side-border) !important;
+}
+html[data-agy-theme="google"]:not([data-agy-scope="minimal"]) [data-testid="title-menu-bar"],
+html:not([data-agy-theme]):not([data-agy-scope="minimal"]) [data-testid="title-menu-bar"] {
+  background-image: linear-gradient(90deg, rgba(66,133,244,0.45) 0%, rgba(234,67,53,0.38) 33%, rgba(251,188,4,0.44) 66%, rgba(52,168,83,0.40) 100%) !important;
+  background-position: left bottom !important;
+  background-size: 100% 1.5px !important;
+  background-repeat: no-repeat !important;
+}
+html[data-agy-theme="nebula"]:not([data-agy-scope="minimal"]) [data-testid="title-menu-bar"] {
+  background-image: linear-gradient(90deg, transparent 0%, rgba(165,134,255,0.45) 28%, rgba(238,212,155,0.68) 50%, rgba(165,134,255,0.45) 72%, transparent 100%) !important;
+  background-position: left bottom !important;
+  background-size: 100% 1.5px !important;
+  background-repeat: no-repeat !important;
+}
+html[data-agy-theme="kanagawa"]:not([data-agy-scope="minimal"]) [data-testid="title-menu-bar"] {
+  background-image:
+    linear-gradient(90deg, rgba(29,62,94,0.28), rgba(200,75,49,0.34), rgba(29,62,94,0.28)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='22' viewBox='0 0 56 28'%3E%3Cg fill='none' stroke='%231D3E5E' stroke-opacity='0.085' stroke-width='1.1'%3E%3Cpath d='M0 28a28 28 0 0 1 56 0M7 28a21 21 0 0 1 42 0M14 28a14 14 0 0 1 28 0'/%3E%3C/g%3E%3C/svg%3E") !important;
+  background-position: left bottom, center center !important;
+  background-size: 100% 1.5px, 44px 22px !important;
+  background-repeat: no-repeat, repeat !important;
+}
+html[data-agy-theme="kanagawa"][data-agy-dark="1"]:not([data-agy-scope="minimal"]) [data-testid="title-menu-bar"],
+html[data-agy-theme="kanagawa"].dark:not([data-agy-scope="minimal"]) [data-testid="title-menu-bar"] {
+  background-image:
+    linear-gradient(90deg, rgba(126,156,216,0.34), rgba(217,91,67,0.40), rgba(126,156,216,0.34)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='22' viewBox='0 0 56 28'%3E%3Cg fill='none' stroke='%237E9CD8' stroke-opacity='0.11' stroke-width='1.1'%3E%3Cpath d='M0 28a28 28 0 0 1 56 0M7 28a21 21 0 0 1 42 0M14 28a14 14 0 0 1 28 0'/%3E%3C/g%3E%3C/svg%3E") !important;
+}
+html[data-agy-theme="bauhaus"]:not([data-agy-scope="minimal"]) [data-testid="title-menu-bar"] {
+  background-image: linear-gradient(90deg, #D93829 0 26%, #E8B931 26% 48%, #1E56A0 48% 100%) !important;
+  background-position: left top !important;
+  background-size: 100% 2.5px !important;
+  background-repeat: no-repeat !important;
+  border-bottom: 1.5px solid var(--gs-side-border) !important;
+}
+
+#agy-topbar-ornament {
+  position: absolute !important;
+  left: 50% !important;
+  top: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  pointer-events: none !important;
+  user-select: none !important;
+  z-index: 1 !important;
+  opacity: 0.88 !important;
+}
+@media (max-width: 780px) {
+  #agy-topbar-ornament { display: none !important; }
+}
+html[data-agy-theme="off"] #agy-topbar-ornament,
+html[data-agy-scope="minimal"] #agy-topbar-ornament {
+  display: none !important;
+}
+#agy-topbar-ornament .agy-tbo {
+  display: none !important;
+  align-items: center !important;
+  gap: 8px !important;
+  font-size: 10.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.16em !important;
+  color: var(--gs-ink-3) !important;
+  white-space: nowrap !important;
+}
+html:not([data-agy-theme]) #agy-topbar-ornament .agy-tbo-google,
+html[data-agy-theme="google"] #agy-topbar-ornament .agy-tbo-google,
+html[data-agy-theme="nebula"] #agy-topbar-ornament .agy-tbo-nebula,
+html[data-agy-theme="kanagawa"] #agy-topbar-ornament .agy-tbo-kanagawa,
+html[data-agy-theme="bauhaus"] #agy-topbar-ornament .agy-tbo-bauhaus {
+  display: inline-flex !important;
+}
+#agy-topbar-ornament .agy-tbo-line {
+  width: 34px !important;
+  height: 1px !important;
+  background: linear-gradient(90deg, transparent, var(--gs-line), transparent) !important;
+}
+html[data-agy-theme="nebula"] #agy-topbar-ornament .agy-tbo-nebula { color: var(--gs-accent-2) !important; }
+html[data-agy-theme="nebula"] #agy-topbar-ornament .agy-tbo-line {
+  background: linear-gradient(90deg, transparent, var(--gs-accent-2), transparent) !important;
+  opacity: 0.55 !important;
+}
+html[data-agy-theme="kanagawa"] #agy-topbar-ornament .agy-tbo-kanagawa {
+  color: var(--gs-accent) !important;
+  letter-spacing: 0.22em !important;
+}
+html[data-agy-theme="bauhaus"] #agy-topbar-ornament .agy-tbo-bauhaus {
+  color: var(--gs-ink) !important;
+  letter-spacing: 0.18em !important;
+}
+
+/* Upgraded Topbar Theme Switcher Pill (#agy-inline-theme-btn): zero native border artifacts, exact radii */
+html:not([data-agy-theme="off"]) #agy-inline-theme-btn,
+html:not([data-agy-theme="off"]) [data-testid="title-menu-bar"] #agy-inline-theme-btn {
+  all: unset !important;
+  box-sizing: border-box !important;
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  -webkit-app-region: no-drag !important;
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  flex-shrink: 0 !important;
+  white-space: nowrap !important;
+  margin-left: 8px !important;
+  height: 24px !important;
+  padding: 0 9px 0 8px !important;
+  gap: 6px !important;
+  opacity: 1 !important;
+  background: var(--gs-side-elev) !important;
+  color: var(--gs-ink) !important;
+  border: 1px solid var(--gs-line) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05) !important;
+  outline: none !important;
+  cursor: pointer !important;
+  user-select: none !important;
+  font-family: inherit !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  letter-spacing: 0.01em !important;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.16s ease, color 0.14s ease !important;
+}
+html[data-agy-dark="1"]:not([data-agy-theme="off"]) #agy-inline-theme-btn,
+html.dark:not([data-agy-theme="off"]) #agy-inline-theme-btn {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32) !important;
+}
+html:not([data-agy-theme="off"]) #agy-inline-theme-btn:focus,
+html:not([data-agy-theme="off"]) #agy-inline-theme-btn:focus-visible {
+  outline: none !important;
+  box-shadow: 0 0 0 2px var(--gs-accent-soft) !important;
+}
+html:not([data-agy-theme="off"]) #agy-inline-theme-btn:hover {
+  transform: translateY(-0.5px) !important;
+  border-color: var(--gs-row-selected-border) !important;
+  color: var(--gs-accent) !important;
+  box-shadow: 0 3px 10px var(--gs-accent-soft) !important;
+}
+html:not([data-agy-theme="off"]) #agy-inline-theme-btn:active {
+  transform: translateY(0.5px) scale(0.96) !important;
+  box-shadow: none !important;
+}
+html:not([data-agy-theme="off"]) #agy-inline-theme-btn .agy-tb-dot {
+  width: 8px !important;
+  height: 8px !important;
+  border-radius: 50% !important;
+  box-shadow: 0 0 0 2px var(--gs-accent-soft) !important;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+html:not([data-agy-theme="off"]) #agy-inline-theme-btn:hover .agy-tb-dot {
+  transform: scale(1.18) !important;
+}
+html:not([data-agy-theme="off"]) #agy-inline-theme-btn .agy-tb-ico {
+  opacity: 0.72 !important;
+  color: var(--gs-ink-2) !important;
+  border-left: 1px solid var(--gs-line) !important;
+  padding-left: 5px !important;
+  transition: color 0.14s ease, opacity 0.14s ease !important;
+}
+html:not([data-agy-theme="off"]) #agy-inline-theme-btn .agy-tb-ico svg {
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+html:not([data-agy-theme="off"]) #agy-inline-theme-btn:hover .agy-tb-ico {
+  opacity: 1 !important;
+  color: var(--gs-accent) !important;
+}
+html:not([data-agy-theme="off"]) #agy-inline-theme-btn:hover .agy-tb-ico svg {
+  transform: rotate(90deg) scale(1.08) !important;
+}
+/* Per-theme signature tweaks for #agy-inline-theme-btn */
+html[data-agy-theme="google"] #agy-inline-theme-btn,
+html:not([data-agy-theme]) #agy-inline-theme-btn {
+  border-color: rgba(26, 115, 232, 0.22) !important;
+}
+html[data-agy-theme="google"] #agy-inline-theme-btn .agy-tb-dot,
+html:not([data-agy-theme]) #agy-inline-theme-btn .agy-tb-dot {
+  background: conic-gradient(from 45deg, #4285F4 0 25%, #EA4335 0 50%, #FBBC04 0 75%, #34A853 0 100%) !important;
+}
+html[data-agy-theme="nebula"] #agy-inline-theme-btn {
+  border-color: rgba(184, 143, 60, 0.42) !important;
+}
+html[data-agy-theme="nebula"] #agy-inline-theme-btn:hover {
+  border-color: var(--gs-accent-2) !important;
+  box-shadow: 0 0 12px rgba(165, 134, 255, 0.26) !important;
+}
+html[data-agy-theme="nebula"] #agy-inline-theme-btn .agy-tb-dot {
+  background: radial-gradient(circle at 35% 35%, #F7E1A8 0%, #A586FF 68%) !important;
+  box-shadow: 0 0 0 1.5px rgba(238, 212, 155, 0.52) !important;
+}
+html[data-agy-theme="kanagawa"] #agy-inline-theme-btn {
+  border-radius: 6px !important;
+  border-color: var(--gs-row-selected-border) !important;
+}
+html[data-agy-theme="kanagawa"] #agy-inline-theme-btn .agy-tb-dot {
+  background: #C84B31 !important;
+  box-shadow: 0 0 0 1.5px rgba(200, 75, 49, 0.22) !important;
+}
+html[data-agy-theme="bauhaus"] #agy-inline-theme-btn {
+  border: 1.5px solid var(--gs-side-border) !important;
+  border-radius: 3px !important;
+  box-shadow: 2px 2px 0 rgba(26, 26, 26, 0.22) !important;
+}
+html[data-agy-theme="bauhaus"] #agy-inline-theme-btn .agy-tb-dot {
+  border-radius: 1.5px !important;
+  background: #D93829 !important;
+  box-shadow: none !important;
+}
+html[data-agy-theme="bauhaus"] #agy-inline-theme-btn:hover {
+  transform: translate(-1px, -1px) !important;
+  box-shadow: 3px 3px 0 rgba(26, 26, 26, 0.28) !important;
+}
+html[data-agy-theme="bauhaus"] #agy-inline-theme-btn:active {
+  transform: translate(1px, 1px) !important;
+  box-shadow: none !important;
+}
+
+/* Topbar menu text items subtle hover */
+html:not([data-agy-theme="off"]) [data-testid="title-menu-bar"] button:not(#agy-inline-theme-btn) {
+  border-radius: var(--gs-radius-row) !important;
+  transition: background-color 0.12s ease, color 0.12s ease !important;
+}
+html:not([data-agy-theme="off"]) [data-testid="title-menu-bar"] button:not(#agy-inline-theme-btn):hover {
+  background: var(--gs-side-hover) !important;
+  color: var(--gs-accent) !important;
+}
+
+/* Muse top-docked badge: clear 68px display with safe scroll padding so it never covers first text line */
+html[data-agy-muse-top="1"] .agy-muse-scroll-pad {
+  padding-top: 54px !important;
+  scroll-padding-top: 60px !important;
+}
+html:not([data-agy-theme="off"]) #hakimi-muse-stage.muse-pos-top {
+  z-index: 30 !important;
+}
+html:not([data-agy-theme="off"]) #hakimi-muse-stage.muse-pos-top #hakimi-muse-wrap {
+  width: 68px !important;
+  height: 68px !important;
+  border: 2px solid transparent !important;
+  border-radius: var(--gs-muse-radius) !important;
+  background:
+    linear-gradient(var(--gs-side-elev), var(--gs-side-elev)) padding-box,
+    var(--gs-muse-edge) border-box !important;
+  box-shadow: var(--gs-muse-shadow) !important;
+  transform-origin: top center !important;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease !important;
+}
+html:not([data-agy-theme="off"]) #hakimi-muse-stage.muse-pos-top #hakimi-muse-wrap:hover {
+  transform: scale(1.12) !important;
+}
+html:not([data-agy-theme="off"]) #hakimi-muse-stage.muse-pos-top #hakimi-muse-img {
+  width: 80px !important;
+  height: 65px !important;
+}
+html:not([data-agy-theme="off"]) #hakimi-muse-stage.muse-pos-top #hakimi-muse-pill {
+  top: 16px !important;
+}
+
+/* ==================== 8. v2.2.3 NEW COMPONENTS ON SEMANTIC TOKENS ==================== */
+html:not([data-agy-theme="off"]) #agy-cq-bar {
+  position: relative !important;
+  z-index: 13 !important;
+}
+html:not([data-agy-theme="off"]) #agy-cq-bar .agy-cq-pill,
+html:not([data-agy-theme="off"]) .agy-cq-sent-pill {
+  background: var(--gs-glass) !important;
+  color: var(--gs-ink) !important;
+  border-color: var(--gs-line) !important;
+  box-shadow: var(--gs-shadow-card) !important;
+  backdrop-filter: blur(12px) saturate(1.2) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(1.2) !important;
+}
+html[data-agy-motion="off"] #agy-cq-bar .agy-cq-pill,
+html[data-agy-motion="off"] .agy-cq-sent-pill {
+  background: var(--gs-pop-bg) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html:not([data-agy-theme="off"]) #agy-cq-sel-pop,
+html:not([data-agy-theme="off"]) #agy-cq-note-pop,
+html:not([data-agy-theme="off"]) #agy-cq-card,
+html:not([data-agy-theme="off"]) #agy-cq-sent-pop {
+  background: var(--gs-pop-bg) !important;
+  color: var(--gs-ink) !important;
+  border-color: var(--gs-line) !important;
+  box-shadow: var(--gs-shadow-pop) !important;
+}
+html:not([data-agy-theme="off"]) #agy-cq-sel-pop {
+  backdrop-filter: blur(6px);
+}
+html:not([data-agy-theme="off"]) #agy-cq-bar .agy-cq-pill:hover,
+html:not([data-agy-theme="off"]) .agy-cq-sent-pill:hover {
+  background: var(--gs-side-elev) !important;
+  border-color: var(--gs-row-selected-border) !important;
+}
+html:not([data-agy-theme="off"]) #agy-cq-bar .agy-cq-pill-txt,
+html:not([data-agy-theme="off"]) #agy-cq-sel-pop .agy-cq-sel-btn,
+html:not([data-agy-theme="off"]) #agy-cq-note-pop .agy-cq-note-input,
+html:not([data-agy-theme="off"]) .agy-cq-quote,
+html:not([data-agy-theme="off"]) .agy-cq-edit-ta,
+html:not([data-agy-theme="off"]) .agy-cq-mini-btn {
+  color: var(--gs-ink) !important;
+}
+/* Eliminate nested focus rectangle inside #agy-cq-note-pop pill input */
+#agy-cq-note-pop .agy-cq-note-input,
+#agy-cq-note-pop .agy-cq-note-input:focus,
+#agy-cq-note-pop .agy-cq-note-input:focus-visible,
+#agy-cq-note-pop .agy-cq-note-ok:focus,
+#agy-cq-note-pop .agy-cq-note-ok:focus-visible,
+#agy-cq-sel-pop .agy-cq-sel-btn:focus,
+#agy-cq-sel-pop .agy-cq-sel-btn:focus-visible {
+  outline: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+html:not([data-agy-theme="off"]) #agy-cq-bar .agy-cq-pill-ico,
+html:not([data-agy-theme="off"]) .agy-cq-sent-pill .agy-cq-pill-ico,
+html:not([data-agy-theme="off"]) .agy-cq-idx,
+html:not([data-agy-theme="off"]) .agy-cq-lbl,
+html:not([data-agy-theme="off"]) .agy-cq-act-btn,
+html:not([data-agy-theme="off"]) #agy-cq-note-pop .agy-cq-note-preview {
+  color: var(--gs-ink-2) !important;
+}
+html:not([data-agy-theme="off"]) #agy-cq-note-pop .agy-cq-note-preview {
+  border-left-color: var(--gs-accent-2) !important;
+}
+html:not([data-agy-theme="off"]) #agy-cq-sel-pop .agy-cq-sel-btn:hover,
+html:not([data-agy-theme="off"]) .agy-cq-act-btn:hover {
+  background: var(--gs-side-hover) !important;
+  color: var(--gs-accent) !important;
+}
+html:not([data-agy-theme="off"]) #agy-cq-sel-pop .agy-cq-sel-sep { background: var(--gs-line) !important; }
+html:not([data-agy-theme="off"]) #agy-cq-note-pop .agy-cq-note-row,
+html:not([data-agy-theme="off"]) .agy-cq-comment,
+html:not([data-agy-theme="off"]) .agy-cq-edit-ta {
+  background: var(--gs-code-bg) !important;
+  border-color: var(--gs-line) !important;
+  color: var(--gs-ink) !important;
+}
+html:not([data-agy-theme="off"]) #agy-cq-note-pop .agy-cq-note-row:focus-within {
+  background: var(--gs-side-elev) !important;
+  border-color: var(--gs-accent) !important;
+  box-shadow: 0 0 0 3px var(--gs-accent-soft) !important;
+}
+html:not([data-agy-theme="off"]) #agy-cq-bar .agy-cq-pill-clear,
+html:not([data-agy-theme="off"]) #agy-cq-note-pop .agy-cq-note-ok,
+html:not([data-agy-theme="off"]) .agy-cq-mini-btn.primary {
+  background: var(--gs-accent) !important;
+  color: var(--gs-on-accent) !important;
+  border-color: var(--gs-accent) !important;
+}
+html:not([data-agy-theme="off"]) #agy-cq-card .agy-cq-item,
+html:not([data-agy-theme="off"]) #agy-cq-sent-pop .agy-cq-item {
+  border-bottom-color: var(--gs-line-soft) !important;
+}
+html:not([data-agy-theme="off"]) button[data-testid="selection-btw-button"] {
+  background: var(--gs-pop-bg) !important;
+  color: var(--gs-ink) !important;
+  border: 1px solid var(--gs-line) !important;
+  box-shadow: var(--gs-shadow-pop) !important;
+}
+html:not([data-agy-theme="off"]) button[data-testid="selection-btw-button"]:hover {
+  color: var(--gs-accent) !important;
+  border-color: var(--gs-row-selected-border) !important;
+}
+html:not([data-agy-theme="off"]) .markdown-body :not(pre) > code {
+  background: var(--gs-code-bg) !important;
+  color: var(--gs-accent-strong) !important;
+  border-radius: calc(var(--gs-radius-row) - 2px) !important;
+}
+html[data-agy-theme="bauhaus"] .markdown-body :not(pre) > code { border-radius: 2px !important; }
+
+/* Kit core panels on semantic tokens */
+html:not([data-agy-theme="off"]) #agy-codex-ctx-popover,
+html:not([data-agy-theme="off"]) #agy-file-ctx-menu,
+html:not([data-agy-theme="off"]) #agy-model-picker {
+  background: var(--gs-pop-bg) !important;
+  color: var(--gs-ink) !important;
+  border-color: var(--gs-line) !important;
+  border-radius: var(--gs-radius-card) !important;
+  box-shadow: var(--gs-shadow-pop) !important;
+}
+html:not([data-agy-theme="off"]) #agy-pulse-drawer {
+  background: var(--gs-pop-bg) !important;
+  border-left-color: var(--gs-line) !important;
+  box-shadow: var(--gs-shadow-pop) !important;
+}
+html:not([data-agy-theme="off"]) #agy-cc-modal {
+  background: var(--gs-bg-2) !important;
+  color: var(--gs-ink) !important;
+  border-color: var(--gs-line) !important;
+  border-radius: calc(var(--gs-radius-card) + 4px) !important;
+  box-shadow: var(--gs-shadow-pop) !important;
+}
+html:not([data-agy-theme="off"]) #agy-cc-modal .agy-cc-side {
+  background: var(--gs-side) !important;
+  border-right-color: var(--gs-side-border) !important;
+}
+
+/* Bauhaus geometry */
+html[data-agy-theme="bauhaus"] #agy-codex-ctx-popover,
+html[data-agy-theme="bauhaus"] #agy-file-ctx-menu,
+html[data-agy-theme="bauhaus"] #agy-model-picker,
+html[data-agy-theme="bauhaus"] #agy-cc-modal {
+  border-width: 1.5px !important;
+  border-color: var(--gs-side-border) !important;
+  border-radius: 4px !important;
+}
+html[data-agy-theme="bauhaus"] #agy-cq-bar .agy-cq-pill,
+html[data-agy-theme="bauhaus"] #agy-cq-sel-pop,
+html[data-agy-theme="bauhaus"] #agy-cq-sel-pop .agy-cq-sel-btn,
+html[data-agy-theme="bauhaus"] #agy-cq-note-pop,
+html[data-agy-theme="bauhaus"] #agy-cq-note-pop .agy-cq-note-row,
+html[data-agy-theme="bauhaus"] #agy-cq-note-pop .agy-cq-note-ok,
+html[data-agy-theme="bauhaus"] #agy-cq-card,
+html[data-agy-theme="bauhaus"] #agy-cq-sent-pop,
+html[data-agy-theme="bauhaus"] .agy-cq-sent-pill,
+html[data-agy-theme="bauhaus"] button[data-testid="selection-btw-button"],
+html[data-agy-theme="bauhaus"] span[data-testid="voice-live-pill"],
+html[data-agy-theme="bauhaus"] button[data-testid="input-send-button"],
+html[data-agy-theme="bauhaus"] .surface-composer button[aria-label*="Send"],
+html[data-agy-theme="bauhaus"] .surface-composer button[aria-label*="发送"] {
+  border-radius: 3px !important;
+}
+html[data-agy-theme="bauhaus"] #agy-cq-sel-pop { backdrop-filter: none; }
+
+/* ===== EDGERUNNERS-SKIN v1 START (managed by install.js) ===== */
+/* ============================================================
+   CYBERPUNK: EDGERUNNERS × Antigravity  ·  CYBER
+   ------------------------------------------------------------
+   第 5 套皮肤。只做夜里那一版：不管系统/引擎给的是亮色还是暗色，
+   界面都锁死为深色令牌（见 §0.2），保证文字永远清楚。
+
+   §0   令牌（含锁定暗色的 !important 覆盖）
+   §1   外壳：侧栏 / 顶栏 / 主体背景
+   §2   控件：新建对话、会话行、输入框、发送、标题栏主题键
+   §3   文字可读性总闸
+   §4   画面层 #agy-art-layer
+   ============================================================ */
+
+/* ============================================================
+   0. 令牌
+   ============================================================ */
+html[data-agy-theme="edgerunners"] {
+  --er-y: #F2F400;            /* 霓虹黄 */
+  --er-c: #00E5FF;            /* 电光青 */
+  --er-p: #FF2FB0;            /* 品红 */
+  --er-m: #7DF2D8;            /* 薄荷 */
+  --er-ink: #EDEDF5;
+  --er-night-a: #0B0B12;      /* 字后面那块“墨”，和 body 同色，半透明后用来垫字 */
+  --er-night-b: #14122A;      /* 原画上方的太空蓝调 */
+  --er-halo: rgba(3,6,16,.88);
+}
+
+/* 夜巡配色（右上角 CYBER 按钮切换）：品红 + 薄荷 */
+html[data-agy-theme="edgerunners"][data-er-variant="nighttime"] {
+  --er-y: #FF2FB0;
+  --er-c: #7DF2D8;
+  --er-p: #F2F400;
+  --er-m: #00E5FF;
+}
+
+/* ---------- 0.2 锁定暗色 ----------
+   所有 --gs-* 带 !important：无论引擎亮/暗分支哪边生效，最终值都是深的。
+   native 控件的 color-scheme 也锁成 dark。 */
+html[data-agy-theme="edgerunners"] {
+  color-scheme: dark !important;
+
+  --gs-bg: #0B0B12 !important;
+  --gs-bg-2: #101018 !important;
+  --gs-side: #090910 !important;
+  --gs-side-elev: #15151F !important;
+  --gs-glass: rgba(16,16,26,0.86) !important;
+  --gs-glass-blur: 14px !important;
+  --gs-side-hover: rgba(0,229,255,0.08) !important;
+  --gs-side-border: rgba(255,255,255,0.11) !important;
+  --gs-side-sep: rgba(0,229,255,0.14) !important;
+  --gs-row-selected: rgba(242,244,0,0.10) !important;
+  --gs-row-selected-border: rgba(242,244,0,0.42) !important;
+  --gs-ink: #EDEDF5 !important;
+  --gs-ink-2: #B9B9C9 !important;
+  --gs-ink-3: #7C7C90 !important;
+  --gs-line: rgba(255,255,255,0.11) !important;
+  --gs-line-soft: rgba(255,255,255,0.05) !important;
+  --gs-accent: #F2F400 !important;
+  --gs-accent-hover: #FFFF66 !important;
+  --gs-accent-strong: #F2F400 !important;
+  --gs-accent-soft: rgba(242,244,0,0.14) !important;
+  --gs-accent-ring: rgba(0,229,255,0.45) !important;
+  --gs-accent-2: #00E5FF !important;
+  --gs-on-accent: #0A0A06 !important;
+  --gs-pop-bg: #12121C !important;
+  --gs-code-bg: #1B1B29 !important;
+  --gs-edge-soft: linear-gradient(90deg, #00E5FF 0%, #F2F400 55%, #FF2FB0 100%) !important;
+  --gs-edge-focus: linear-gradient(90deg, #00E5FF 0%, #F2F400 50%, #FF2FB0 100%) !important;
+  --gs-ambient:
+    radial-gradient(60% 45% at 78% 12%, rgba(242,244,0,0.07), transparent 70%),
+    radial-gradient(50% 40% at 6% 92%, rgba(0,229,255,0.07), transparent 70%) !important;
+  --gs-shadow-card: 0 1px 0 rgba(255,255,255,0.04), 0 10px 30px -14px rgba(0,0,0,0.9) !important;
+  --gs-shadow-focus: 0 0 0 1px rgba(242,244,0,0.18), 0 0 34px -10px rgba(242,244,0,0.45), 0 16px 40px -18px rgba(0,0,0,0.95) !important;
+  --gs-shadow-pop: 0 12px 36px -12px rgba(0,0,0,0.85) !important;
+  --gs-muse-edge: linear-gradient(#F2F400, #F2F400) !important;
+  --gs-muse-shadow: 0 0 0 1.5px #0B0B12, 0 0 0 3px #F2F400, 0 4px 14px rgba(0,0,0,0.5) !important;
+  --gs-composer-band: linear-gradient(90deg, #00E5FF, #F2F400 50%, #FF2FB0) !important;
+  --gs-radius: 6px !important;
+  --gs-radius-btn: 3px !important;
+  --gs-radius-card: 4px !important;
+  --gs-radius-row: 3px !important;
+  --gs-edge-w: 1.5px !important;
+  --gs-muse-radius: 4px !important;
+}
+html[data-agy-theme="edgerunners"][data-er-variant="nighttime"] {
+  --gs-accent: #FF2FB0 !important;
+  --gs-accent-hover: #FF74CC !important;
+  --gs-accent-strong: #FF2FB0 !important;
+  --gs-accent-soft: rgba(255,47,176,0.16) !important;
+  --gs-accent-2: #7DF2D8 !important;
+  --gs-on-accent: #12020B !important;
+  --gs-row-selected: rgba(255,47,176,0.12) !important;
+  --gs-row-selected-border: rgba(255,47,176,0.5) !important;
+  --gs-edge-soft: linear-gradient(90deg, #7DF2D8 0%, #FF2FB0 55%, #B44DFF 100%) !important;
+  --gs-edge-focus: linear-gradient(90deg, #7DF2D8 0%, #FF2FB0 50%, #B44DFF 100%) !important;
+  --gs-composer-band: linear-gradient(90deg, #7DF2D8, #FF2FB0 50%, #B44DFF) !important;
+}
+
+/* ============================================================
+   1. 外壳
+   ============================================================ */
+html[data-agy-theme="edgerunners"],
+html[data-agy-theme="edgerunners"] body {
+  background-color: #0B0B12 !important;
+  color: #EDEDF5 !important;
+}
+/* 对话里正文、面板常用的几档「接近黑」的 Tailwind 文本色一律提亮 */
+html[data-agy-theme="edgerunners"] main :is(.text-black, .text-zinc-950, .text-neutral-950,
+  .text-gray-900, .text-slate-900, .text-zinc-900, .text-neutral-900,
+  .text-gray-800, .text-zinc-800, .text-neutral-800, .text-slate-800) {
+  color: #E4E4EE !important;
+}
+/* 滚动条：默认的灰色圆角滑块压在深色画面边缘很像“白边”。
+   在覆盖模式下（Windows 默认）改成透明轨道 + 青色细滑块。
+   保留系统滚动条本身，不换成自定义层，避免和页面交互打架。 */
+html[data-agy-theme="edgerunners"] ::-webkit-scrollbar {
+  width: 8px !important;
+  height: 8px !important;
+  background: transparent !important;
+}
+html[data-agy-theme="edgerunners"] ::-webkit-scrollbar-track {
+  background: transparent !important;
+}
+html[data-agy-theme="edgerunners"] ::-webkit-scrollbar-thumb {
+  background: rgba(0,229,255,0.22) !important;
+  border-radius: 0 !important;
+  border: 2px solid transparent !important;
+  background-clip: content-box !important;
+}
+html[data-agy-theme="edgerunners"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(242,244,0,0.45) !important;
+  background-clip: content-box !important;
+}
+html[data-agy-theme="edgerunners"] ::-webkit-scrollbar-corner {
+  background: transparent !important;
+}
+/* 顶栏：深底，文字统一浅色 */
+html[data-agy-theme="edgerunners"] [data-testid="title-menu-bar"] {
+  background: #090910 !important;
+  color: #C9C9DA !important;
+  border-bottom: 1px solid rgba(255,255,255,0.09) !important;
+}
+html[data-agy-theme="edgerunners"] [data-testid="title-menu-bar"] *:not(svg):not(path) {
+  color: #C9C9DA !important;
+}
+
+/* 侧栏：底色 + 右缘的一道霓虹细线。
+   文字色单独提亮：引擎沿用亮色主题的深墨字，压在深底上就“看不清”。 */
+html[data-agy-theme="edgerunners"] div[role="navigation"].bg-sidebar,
+html[data-agy-theme="edgerunners"] div[role="navigation"][aria-label="Sidebar"] {
+  color: #D6D6E4 !important;
+  background-color: #090910 !important;
+  background-image: linear-gradient(180deg, rgba(0,229,255,0.05), transparent 30%) !important;
+  border-right: 1px solid rgba(255,255,255,0.11) !important;
+  position: relative !important;
+}
+html[data-agy-theme="edgerunners"] div[role="navigation"].bg-sidebar::after {
+  content: "" !important;
+  position: absolute !important;
+  top: 0 !important; bottom: 0 !important; right: -1px !important;
+  width: 1px !important;
+  background: linear-gradient(180deg, var(--er-c), transparent 40%, transparent 70%, var(--er-y)) !important;
+  opacity: .5 !important;
+  pointer-events: none !important;
+}
+html[data-agy-theme="edgerunners"] div[role="navigation"] [class*="group/section-header"] {
+  background: #090910 !important;
+  border-top: 1px solid var(--gs-side-sep) !important;
+  letter-spacing: .16em !important;
+  text-transform: uppercase !important;
+  font-family: "Bahnschrift", "Consolas", sans-serif !important;
+}
+
+/* 弹层 / 菜单 / 对话框 / 提示：一律不透明深底 + 浅字 */
+html[data-agy-theme="edgerunners"] [data-radix-menu-content],
+html[data-agy-theme="edgerunners"] div[class*="dropdown-content"],
+html[data-agy-theme="edgerunners"] div[class*="popover-content"],
+html[data-agy-theme="edgerunners"] [role="dialog"],
+html[data-agy-theme="edgerunners"] [role="menu"],
+html[data-agy-theme="edgerunners"] [role="listbox"],
+html[data-agy-theme="edgerunners"] [role="tooltip"] {
+  background-color: #12121C !important;
+  color: #EDEDF5 !important;
+  border: 1px solid rgba(255,255,255,0.11) !important;
+  border-radius: 4px !important;
+}
+html[data-agy-theme="edgerunners"] [data-radix-menu-content] *:not(svg):not(path),
+html[data-agy-theme="edgerunners"] div[class*="dropdown-content"] *:not(svg):not(path),
+html[data-agy-theme="edgerunners"] div[class*="popover-content"] *:not(svg):not(path),
+html[data-agy-theme="edgerunners"] [role="menu"] *:not(svg):not(path),
+html[data-agy-theme="edgerunners"] [role="listbox"] *:not(svg):not(path),
+html[data-agy-theme="edgerunners"] [role="tooltip"] *:not(svg):not(path) {
+  color: #EDEDF5 !important;
+}
+
+/* ============================================================
+   2. 控件
+   ============================================================ */
+
+/* 新建对话：黄底黑字 + 切角 + 悬停错位投影（只对伪元素/投影做，不描边） */
+html[data-agy-theme="edgerunners"] a[data-testid="new-conversation-button"] {
+  position: relative !important;
+  background: var(--gs-accent) !important;
+  border: 0 !important;
+  color: #0A0A06 !important;
+  font-weight: 800 !important;
+  letter-spacing: .02em !important;
+  border-radius: 3px !important;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%) !important;
+  box-shadow: 0 0 0 0 transparent !important;
+  transition: transform .15s ease, filter .15s ease !important;
+}
+html[data-agy-theme="edgerunners"] a[data-testid="new-conversation-button"] * {
+  color: #0A0A06 !important;
+  stroke: #0A0A06 !important;
+  background: transparent !important;
+}
+html[data-agy-theme="edgerunners"] a[data-testid="new-conversation-button"]:hover {
+  filter: drop-shadow(3px 3px 0 var(--er-c)) !important;
+  transform: translate(-1px, -1px) !important;
+  background: var(--gs-accent) !important;
+}
+
+/* 会话行：名字用次文字色（#B9B9C9），时间戳同色但更淡。
+   等引擎把深色字写进来之后，这里的 !important 再压过去。 */
+html[data-agy-theme="edgerunners"] div[data-testid="conversation-row-sidebar"],
+html[data-agy-theme="edgerunners"] div[data-testid="conversation-row-sidebar"] a,
+html[data-agy-theme="edgerunners"] div[data-testid="conversation-row-sidebar"] span,
+html[data-agy-theme="edgerunners"] div[role="navigation"].bg-sidebar a,
+html[data-agy-theme="edgerunners"] div[role="navigation"].bg-sidebar [role="link"] {
+  color: #B9B9C9 !important;
+}
+html[data-agy-theme="edgerunners"] div[data-testid="conversation-row-sidebar"] svg,
+html[data-agy-theme="edgerunners"] div[role="navigation"].bg-sidebar svg {
+  color: #9C9CB0 !important;
+  stroke: currentColor !important;
+  opacity: .95 !important;
+}
+html[data-agy-theme="edgerunners"] div[role="navigation"].bg-sidebar [class*="text-xs"] {
+  color: #8E8EA3 !important;
+}
+/* 侧栏里的分组标题（置顶会话 / 历史会话 / 插件 …） */
+html[data-agy-theme="edgerunners"] div[role="navigation"] [class*="group/section-header"] * {
+  color: #8E8EA3 !important;
+}
+/* 引擎给悬停行的底色是浅灰（亮色主题遗留），压在深底上像一条白带；
+   这里换成深一档的悬浮色 */
+html[data-agy-theme="edgerunners"] div[data-testid="conversation-row-sidebar"]:hover {
+  background: #15151F !important;
+  box-shadow: inset 2px 0 0 var(--er-c) !important;
+}
+html[data-agy-theme="edgerunners"] div[data-testid="conversation-row-sidebar"]:hover,
+html[data-agy-theme="edgerunners"] div[data-testid="conversation-row-sidebar"]:hover span,
+html[data-agy-theme="edgerunners"] div[data-testid="conversation-row-sidebar"]:hover a {
+  color: #EDEDF5 !important;
+}
+/* 侧栏里任何浅色底（按钮/菜单项被选中时）都压回深色 */
+html[data-agy-theme="edgerunners"] div[role="navigation"].bg-sidebar [class*="bg-gray-"],
+html[data-agy-theme="edgerunners"] div[role="navigation"].bg-sidebar [class*="bg-zinc-"],
+html[data-agy-theme="edgerunners"] div[role="navigation"].bg-sidebar [class*="bg-neutral-"],
+html[data-agy-theme="edgerunners"] div[role="navigation"].bg-sidebar [class*="bg-slate-"],
+html[data-agy-theme="edgerunners"] div[role="navigation"].bg-sidebar button:hover {
+  background-color: #15151F !important;
+}
+
+/* 会话行选中态 */
+html[data-agy-theme="edgerunners"] div[data-testid="conversation-row-sidebar"][data-selected="true"],
+html[data-agy-theme="edgerunners"] div[data-testid="conversation-row-sidebar"].bg-sidebar-secondary {
+  background: var(--gs-row-selected) !important;
+  box-shadow:
+    inset 3px 0 0 var(--gs-accent),
+    inset 0 0 0 1px var(--gs-row-selected-border) !important;
+  border-radius: 3px !important;
+}
+
+
+/* 输入框：实心墨底 + 顶部一条三色光带；边框交给引擎的渐变描边，
+   不再额外加一圈硬边（那正是“白边”的来源之一）。 */
+html[data-agy-theme="edgerunners"] .surface-composer {
+  border-radius: 6px !important;
+}
+html[data-agy-theme="edgerunners"] .surface-composer,
+html[data-agy-theme="edgerunners"] .surface-composer:focus-within {
+  background:
+    linear-gradient(#10101A, #10101A) padding-box,
+    var(--gs-edge-soft) border-box !important;
+  border: 1.5px solid transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+html[data-agy-theme="edgerunners"] .surface-composer:focus-within {
+  background:
+    linear-gradient(#10101A, #10101A) padding-box,
+    var(--gs-edge-focus) border-box !important;
+}
+html[data-agy-theme="edgerunners"] .surface-composer-card {
+  background: var(--gs-composer-band) top left / 100% 3px no-repeat !important;
+  background-color: transparent !important;
+  border: 0 !important;
+}
+/* 输入框下方的“引用 / 模型”小标签：引擎给的是浅底深字，这里反过来 */
+html[data-agy-theme="edgerunners"] .surface-composer [class*="bg-"] {
+  background-color: rgba(255,255,255,0.06) !important;
+  color: #C8C8D8 !important;
+}
+html[data-agy-theme="edgerunners"] .surface-composer:focus-within {
+  box-shadow:
+    0 0 0 1px rgba(242,244,0,0.22),
+    0 0 36px -14px var(--gs-accent),
+    0 16px 40px -20px rgba(0,0,0,0.95) !important;
+}
+
+/* 发送键：方块投影做“硬”，不画描边 */
+html[data-agy-theme="edgerunners"] button[data-testid="input-send-button"] {
+  border-radius: 3px !important;
+  box-shadow: 2px 2px 0 var(--gs-accent-2) !important;
+  transition: transform .12s ease, box-shadow .12s ease !important;
+}
+html[data-agy-theme="edgerunners"] button[data-testid="input-send-button"]:hover {
+  transform: translate(-1px, -1px) !important;
+  box-shadow: 3px 3px 0 var(--gs-accent-2) !important;
+}
+html[data-agy-theme="edgerunners"] button[data-testid="input-send-button"]:active {
+  transform: translate(1px, 1px) !important;
+  box-shadow: 0 0 0 var(--gs-accent-2) !important;
+}
+
+/* 标题栏主题键 */
+html[data-agy-theme="edgerunners"] #agy-inline-theme-btn {
+  border: 1px solid rgba(255,255,255,0.14) !important;
+  border-radius: 3px !important;
+  font-style: italic !important;
+  letter-spacing: .04em !important;
+  box-shadow: none !important;
+}
+html[data-agy-theme="edgerunners"] #agy-inline-theme-btn .agy-tb-dot {
+  border-radius: 1px !important;
+  background: var(--gs-accent) !important;
+  box-shadow: 0 0 0 1.5px rgba(0,0,0,0.55), 0 0 6px var(--gs-accent) !important;
+}
+html[data-agy-theme="edgerunners"] #agy-inline-theme-btn .agy-tb-label {
+  color: #EDEDF5 !important;
+  font-weight: 700 !important;
+}
+
+/* ============================================================
+   3. 前景文字与画面层遮罩
+   ============================================================ */
+html[data-agy-theme="edgerunners"] .surface-composer,
+html[data-agy-theme="edgerunners"] .surface-composer *,
+html[data-agy-theme="edgerunners"] main p,
+html[data-agy-theme="edgerunners"] main h1,
+html[data-agy-theme="edgerunners"] main h2 {
+  text-shadow: none !important;
+}
+
+/* 欢迎区正后方那条暗带：给标题和输入框之间留一块干净的“屏幕”，
+   避免地球边缘、人物头顶和字直接叠在一起。
+   放在画面层里，不会跟着正文滚动，也不会挡住按钮。 */
+#agy-art-layer .agy-art-edgerunners::after {
+  content: "" !important;
+  position: absolute !important;
+  left: -15% !important; right: -15% !important;
+  bottom: 16% !important;
+  height: 34% !important;
+  z-index: 5 !important;
+  pointer-events: none !important;
+  background: radial-gradient(58% 78% at 50% 62%,
+    rgba(3,5,14,0.74) 0%,
+    rgba(3,5,14,0.52) 46%,
+    rgba(3,5,14,0.18) 74%,
+    transparent 100%) !important;
+}
+
+/* 问候语、输入框上方的一组标题：
+   真文字不加描边/投影（那会像白边），可读性交给画面层的 scrim */
+html[data-agy-theme="edgerunners"] main :is(h1, h2, .hello, .greeting),
+html[data-agy-theme="edgerunners"] main :is(h1, h2, .hello, .greeting) *,
+html[data-agy-theme="edgerunners"] .surface-composer {
+  color: #EDEDF5 !important;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.55) !important;
+}
+html[data-agy-theme="edgerunners"] main :is(h1, .hello, .greeting) * {
+  color: #EDEDF5 !important;
+}
+html[data-agy-theme="edgerunners"] .surface-composer input,
+html[data-agy-theme="edgerunners"] .surface-composer textarea {
+  background: transparent !important;
+  color: #EDEDF5 !important;
+  caret-color: var(--er-y) !important;
+  font-size: 14px !important;
+  letter-spacing: .01em !important;
+}
+/* Keep native content layout and code highlighting. The contrast fix belongs
+   to the conversation foreground and the independent artwork layer. */
+html[data-agy-theme="edgerunners"] :is([data-testid="planner-response-text"], [data-quotable="true"] .markdown-body) {
+  color: var(--gs-ink) !important;
+}
+html[data-agy-theme="edgerunners"] :is([data-testid="planner-response-text"], [data-quotable="true"] .markdown-body)
+  :is(th, td, blockquote, p, li, .text-foreground) {
+  color: var(--gs-ink) !important;
+}
+/* The native user bubble can keep its light surface under a dark skin. */
+html[data-agy-theme="edgerunners"] [data-testid="user-message-bubble"] {
+  background-color: #1B1B29 !important;
+  color: var(--gs-ink) !important;
+}
+html[data-agy-theme="edgerunners"] [data-testid="user-message-bubble"]
+  :is(.agy-cq-sent-main, .text-foreground, p) {
+  color: var(--gs-ink) !important;
+}
+html[data-agy-theme="edgerunners"] input::placeholder,
+html[data-agy-theme="edgerunners"] textarea::placeholder {
+  color: #8E8EA3 !important;
+  opacity: 1 !important;
+}
+html[data-agy-theme="edgerunners"] ::selection {
+  background: var(--gs-accent) !important;
+  color: #0A0A06 !important;
+}
+
+/* ============================================================
+   4. 画面层 #agy-art-layer
+   ============================================================ */
+html[data-agy-theme="edgerunners"] #agy-art-layer {
+  mix-blend-mode: normal !important;
+  opacity: 1 !important;
+  /* The engine appends this layer after the conversation and isolates its host.
+     A nonnegative z-index paints over unpositioned message content. */
+  z-index: -1 !important;
+}
+html[data-agy-theme="edgerunners"][data-agy-chat="1"] #agy-art-layer {
+  opacity: .12 !important;
+}
+html[data-agy-theme="edgerunners"] #agy-art-layer .agy-art-scene {
+  display: none !important;
+}
+html[data-agy-theme="edgerunners"] #agy-art-layer .agy-art-edgerunners {
+  display: block !important;
+  position: absolute !important;
+  inset: 0 !important;
+  overflow: hidden !important;
+}
+html[data-agy-theme="edgerunners"][data-agy-chat="1"] #agy-art-layer .agy-art-edgerunners::after {
+  content: none !important;
+}
+
+/* 4.0 底色：从主区下沿的深墨过渡到上方的太空蓝，和原画顶部的黑融为一体 */
+#agy-art-layer .agy-art-edgerunners::before {
+  content: "" !important;
+  position: absolute !important;
+  inset: 0 !important;
+  background:
+    radial-gradient(120% 90% at 50% 105%, rgba(11,11,18,0.95) 0%, rgba(11,11,18,0.35) 55%, transparent 80%),
+    linear-gradient(180deg, #050509 0%, #080814 45%, #0B0B12 100%) !important;
+  z-index: 0 !important;
+}
+
+/* 4.1 整幅原画：cover 铺满，底对齐（地面/山脊一定贴在输入框后面） */
+#agy-art-layer .agy-art-edgerunners .er-hero {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 1 !important;
+  pointer-events: none !important;
+}
+#agy-art-layer .agy-art-edgerunners .er-hero img {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  object-position: 50% 50% !important;
+  filter: none !important;
+}
+#agy-art-layer .agy-art-edgerunners .er-hero img.hd {
+  /* 原画偏亮，压一点点，让上面的星点和文字都压得住 */
+  filter: brightness(.86) contrast(1.04) saturate(1.06) !important;
+}
+#agy-art-layer .agy-art-edgerunners .er-hero svg {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  display: block !important;
+}
+
+/* 原画分辨率有限，窗口很大时按像素比 1:1 显示，避免放大成糊图 */
+#agy-art-layer .agy-art-edgerunners .er-hero img.hd {
+  image-rendering: auto !important;
+}
+
+/* 4.2 可读性遮罩（scrim）：三段独立，主要压“中间那条正文横带”和底部输入区 */
+#agy-art-layer .agy-art-edgerunners .er-scrim {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 2 !important;
+  pointer-events: none !important;
+  background:
+    linear-gradient(180deg,
+      rgba(4,6,14,0.72) 0%,
+      rgba(4,6,14,0.34) 14%,
+      rgba(4,6,14,0.10) 28%,
+      rgba(4,6,14,0.10) 36%,
+      rgba(4,6,14,0.58) 50%,
+      rgba(4,6,14,0.52) 58%,
+      rgba(4,6,14,0.14) 70%,
+      rgba(4,6,14,0.30) 84%,
+      rgba(4,6,14,0.86) 100%) !important;
+}
+/* 窄窗 / 方窗时文字横带位置会变，中间那层压得更狠一点 */
+@media (max-aspect-ratio: 4/3) {
+  #agy-art-layer .agy-art-edgerunners .er-scrim {
+    background:
+      linear-gradient(180deg,
+        rgba(4,6,14,0.72) 0%,
+        rgba(4,6,14,0.30) 14%,
+        rgba(4,6,14,0.30) 40%,
+        rgba(4,6,14,0.66) 52%,
+        rgba(4,6,14,0.60) 62%,
+        rgba(4,6,14,0.20) 74%,
+        rgba(4,6,14,0.86) 100%) !important;
+  }
+}
+
+/* 4.3 星点 */
+#agy-art-layer .agy-art-edgerunners .er-starfield {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important; height: 100% !important;
+  z-index: 3 !important;
+  pointer-events: none !important;
+  opacity: .85 !important;
+}
+#agy-art-layer .agy-art-edgerunners .er-twinkle {
+  animation: er-twinkle 4.5s ease-in-out infinite !important;
+}
+#agy-art-layer .agy-art-edgerunners .er-glint {
+  animation: er-flicker 6s step-end infinite !important;
+}
+#agy-art-layer .agy-art-edgerunners .er-glint-alt {
+  animation-delay: 2.2s !important;
+}
+@keyframes er-twinkle {
+  0%, 100% { opacity: .35; }
+  50% { opacity: .95; }
+}
+
+/* 4.4 底部光带 + 地平线网格：很淡，只提供一点“赛博”的律动 */
+#agy-art-layer .agy-art-edgerunners .er-slash {
+  position: absolute !important;
+  left: 0 !important; right: 0 !important;
+  bottom: -2% !important;
+  width: 100% !important; height: 30% !important;
+  z-index: 3 !important;
+  pointer-events: none !important;
+  opacity: .55 !important;
+}
+#agy-art-layer .agy-art-edgerunners .er-slash path {
+  animation: er-march 9s linear infinite !important;
+}
+@keyframes er-march { to { stroke-dashoffset: -200; } }
+
+#agy-art-layer .agy-art-edgerunners .er-grid {
+  position: absolute !important;
+  left: -20% !important; right: -20% !important; bottom: 0 !important;
+  height: 26% !important;
+  z-index: 3 !important;
+  pointer-events: none !important;
+  background:
+    linear-gradient(var(--er-c) 1px, transparent 1px) 0 0 / 100% 34px,
+    linear-gradient(90deg, var(--er-c) 1px, transparent 1px) 0 0 / 44px 100% !important;
+  opacity: .10 !important;
+  transform: perspective(360px) rotateX(64deg) !important;
+  transform-origin: 50% 100% !important;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 60%, #000 78%, transparent) !important;
+          mask-image: linear-gradient(180deg, transparent, #000 60%, #000 78%, transparent) !important;
+}
+
+/* 4.5 时钟 / 电路：右上角，低不透明度 */
+#agy-art-layer .agy-art-edgerunners .er-clock {
+  position: absolute !important;
+  top: 5% !important; right: 3.5% !important;
+  width: min(132px, 11vw) !important;
+  z-index: 4 !important;
+  opacity: .34 !important;
+  pointer-events: none !important;
+  animation: er-breathe-soft 9s ease-in-out infinite !important;
+}
+@keyframes er-breathe-soft {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-6px) rotate(1deg); }
+}
+#agy-art-layer .agy-art-edgerunners .er-clock svg {
+  width: 100% !important; height: auto !important;
+}
+#agy-art-layer .agy-art-edgerunners .er-clock .er-clock-ring {
+  transform-origin: 100px 100px !important;
+  animation: er-spin 60s linear infinite !important;
+}
+@keyframes er-spin { to { transform: rotate(360deg); } }
+
+#agy-art-layer .agy-art-edgerunners .er-circuit {
+  position: absolute !important;
+  right: 0 !important;
+  top: 16% !important;
+  width: min(240px, 20vw) !important; height: min(300px, 30vh) !important;
+  z-index: 4 !important;
+  opacity: .35 !important;
+  pointer-events: none !important;
+  animation: er-flicker 5.5s step-end infinite !important;
+}
+@keyframes er-flicker {
+  0%, 86%, 100% { opacity: .35; }
+  87% { opacity: .1; }
+  88% { opacity: .5; }
+  91% { opacity: .2; }
+}
+
+/* 4.6 背景大字：右下角一行描边字，压在底部，不进入正文横带 */
+#agy-art-layer .agy-art-edgerunners .er-word {
+  position: absolute !important;
+  font-family: "Bahnschrift", "Arial Black", sans-serif !important;
+  font-weight: 800 !important;
+  font-style: italic !important;
+  letter-spacing: -.02em !important;
+  line-height: .82 !important;
+  white-space: nowrap !important;
+  user-select: none !important;
+  z-index: 4 !important;
+}
+#agy-art-layer .agy-art-edgerunners .er-word-2 {
+  right: 2.5% !important; bottom: 2% !important;
+  font-size: clamp(20px, 3vw, 42px) !important;
+  color: transparent !important;
+  -webkit-text-stroke: 1.1px rgba(0,229,255,.75) !important;
+  opacity: .55 !important;
+  transform: skewX(-10deg) !important;
+}
+#agy-art-layer .agy-art-edgerunners .er-tag {
+  position: absolute !important;
+  left: 3% !important; bottom: 13% !important;
+  z-index: 4 !important;
+  font-family: "Consolas", monospace !important;
+  font-size: 10px !important;
+  letter-spacing: .32em !important;
+  color: var(--er-y) !important;
+  opacity: .75 !important;
+}
+/* HUD：黄底黑字的切角小牌；不用方块投影（那就是白边感），换成细描边 */
+#agy-art-layer .agy-art-edgerunners .er-hud {
+  position: absolute !important;
+  left: 3% !important; bottom: 8.5% !important;
+  z-index: 4 !important;
+  padding: 3px 10px 3px 8px !important;
+  font-family: "Consolas", monospace !important;
+  font-size: 10px !important;
+  letter-spacing: .22em !important;
+  color: #0A0A06 !important;
+  background: var(--er-y) !important;
+  /* 小尺寸等宽字不要额外字距，字距一拉宽就会糊成一片 */
+  letter-spacing: .06em !important;
+  font-weight: 600 !important;
+  outline: 0 !important;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 8px 100%, 0 calc(100% - 8px)) !important;
+}
+
+/* 4.7 窄窗 */
+@media (max-width: 1100px) {
+  #agy-art-layer .agy-art-edgerunners .er-tag,
+  #agy-art-layer .agy-art-edgerunners .er-hud,
+  #agy-art-layer .agy-art-edgerunners .er-word { display: none !important; }
+}
+@media (max-width: 860px) {
+  #agy-art-layer .agy-art-edgerunners .er-clock,
+  #agy-art-layer .agy-art-edgerunners .er-circuit { opacity: 0 !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #agy-art-layer .agy-art-edgerunners .er-clock-ring,
+  #agy-art-layer .agy-art-edgerunners .er-circuit,
+  #agy-art-layer .agy-art-edgerunners .er-twinkle,
+  #agy-art-layer .agy-art-edgerunners .er-glint,
+  #agy-art-layer .agy-art-edgerunners .er-slash path { animation: none !important; }
+}
+/* ===== EDGERUNNERS-SKIN v1 END ===== */

@@ -624,6 +624,54 @@ def run_self_update(dry_run: bool, with_asar: bool, install_dir: str = None, ski
     return 0
 
 
+def stop_running_hakimi_pet() -> None:
+    """Force-stop any running Hakimi Desktop Pet Electron process (PID + command-line fallback)."""
+    import time
+    bridge_file = pathlib.Path.home() / ".gemini" / "antigravity" / "custom_theme" / "pet_bridge.json"
+    killed = False
+    if bridge_file.is_file():
+        try:
+            binfo = json.loads(bridge_file.read_text(encoding="utf-8"))
+            bpid = int(binfo.get("pid", 0) or 0)
+            if bpid > 0:
+                if sys.platform == "win32":
+                    subprocess.run(["taskkill", "/F", "/T", "/PID", str(bpid)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+                else:
+                    os.kill(bpid, 15)
+                killed = True
+        except Exception:
+            pass
+    if sys.platform == "win32":
+        # Fallback: match any electron.exe whose command line targets hakimi-pet (never touches Antigravity itself)
+        ps_cmd = (
+            "Get-CimInstance Win32_Process -Filter \"Name='electron.exe'\" "
+            "| Where-Object { $_.CommandLine -like '*hakimi-pet*' -or $_.CommandLine -like '*hakimi_pet*' } "
+            "| ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
+        )
+        try:
+            subprocess.run(
+                ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps_cmd],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=6,
+                check=False,
+            )
+            killed = True
+        except Exception:
+            pass
+    else:
+        try:
+            subprocess.run(["pkill", "-f", "hakimi-pet/prototype/main.js"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        except Exception:
+            pass
+    try:
+        bridge_file.unlink(missing_ok=True)
+    except Exception:
+        pass
+    if killed:
+        time.sleep(0.35)
+
+
 def main():
     ap = argparse.ArgumentParser(description="Install or update Antigravity Community UI & Plugin Kit")
     ap.add_argument("--install-dir", help="Antigravity install directory (default: auto-detect)")
@@ -633,6 +681,7 @@ def main():
     ap.add_argument("--with-asar", action="store_true", help="With --update, also run app.asar --ensure (requires closing Antigravity)")
     ap.add_argument("--repatch", action="store_true", help="Close Antigravity, re-patch app.asar (--ensure), and relaunch")
     ap.add_argument("--no-launch", action="store_true", help="With --repatch, do not relaunch Antigravity after patching")
+    ap.add_argument("--no-pet", action="store_true", help="Skip installing the optional hakimi-pet 3D desktop pet plugin")
     ap.add_argument("--dry-run", action="store_true", help="Print planned actions without modifying any files")
     args = ap.parse_args()
 
@@ -680,9 +729,15 @@ def main():
             shutil.copy2(self_path, UPDATER_PATH)
             print(f"[ok] deployed {UPDATER_PATH}")
 
-    # 3. Deploy plugins
+    # 3. Deploy plugins (stop any stale running hakimi-pet process first so updated files take effect)
+    if not args.no_pet and not args.dry_run:
+        stop_running_hakimi_pet()
+        print("[ok] stopped any previous hakimi-pet process")
     installed_plugins = []
-    for pname in ("gemini-pulse", "theme-canvas"):
+    plugin_list = ["gemini-pulse", "theme-canvas"]
+    if not args.no_pet:
+        plugin_list.append("hakimi-pet")
+    for pname in plugin_list:
         psrc = KIT_ROOT / "plugins" / pname
         if psrc.exists():
             preserve = ("sidecars/pulse/port.txt",) if pname == "gemini-pulse" else ()

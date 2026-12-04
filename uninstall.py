@@ -103,7 +103,7 @@ def main():
         print("[ok] official app.asar restored (assets/plugins kept).")
         return 0
 
-    for pname in ("gemini-pulse", "theme-canvas"):
+    for pname in ("gemini-pulse", "theme-canvas", "hakimi-pet"):
         pdir = PLUGINS_DIR / pname
         if pdir.exists():
             shutil.rmtree(pdir)
@@ -113,7 +113,7 @@ def main():
         try:
             cfg = json.loads(CONFIG_JSON.read_text(encoding="utf-8"))
             plugins = cfg.get("plugins") or {}
-            for pname in ("gemini-pulse", "theme-canvas"):
+            for pname in ("gemini-pulse", "theme-canvas", "hakimi-pet"):
                 plugins.pop(pname, None)
             sidecars = cfg.get("sidecars") or {}
             sidecars.pop("gemini-pulse/pulse", None)

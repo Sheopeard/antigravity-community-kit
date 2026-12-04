@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "engine": "four-state-3d",
+  "glbModel": "model/Hakimi.glb",
+  "states": [
+    "idle",
+    "think",
+    "type",
+    "lift"
+  ],
+  "audio": {
+    "meowSoft": "audio/meow-soft.wav",
+    "meowShort": "audio/meow-short.wav",
+    "meowCurious": "audio/meow-curious.wav",
+    "doneYay": "audio/done-yay.wav"
+  }
+}
