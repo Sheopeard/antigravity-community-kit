@@ -42,7 +42,9 @@
 
 已安装旧版的用户可在 [Fork Releases](https://github.com/Sheopeard/antigravity-community-kit/releases) 下载新版安装包，退出 Antigravity 后重新安装一次。之后可在控制中心或 `AI-Proxy-Sync.bat` 菜单 [7] 检查并安装 Fork 发布包。
 
-GitHub Actions 每两小时检查上游最新正式发布。若该标签尚未并入本 Fork，工作流会建立 `upstream-release/<版本>` 分支，并在运行摘要中提供与 `main` 的比较链接。合并时检查额度环、Gemini Pulse 和代理注入，再发布新的 Fork ZIP。安装器使用 `fork-version.json` 或 GitHub 发布资产的 SHA-256 校验下载包。更新清单在包上传并验证后再写入其 SHA-256。
+GitHub Actions 每两小时检查上游最新正式版。合并成功后，先用打包文件验证额度环、Gemini Pulse、安装器及模拟 `app.asar` 的注入与恢复。通过检查的提交会自动进入 `main` 并发布为 Fork Release。核对 GitHub 资产的 SHA-256 后，才更新客户端读取的 `fork-version.json`。
+
+遇到合并冲突、发布流程本身的变动或测试失败时，工作流会创建 `upstream-release/<版本>` 待审查分支，并在运行摘要中提供比较链接。客户端继续使用上一版发布包。可在 Actions 手动选择 `dry_run` 演练当前版本或待合并的上游版本。
 
 ## 官方客户端更新后
 

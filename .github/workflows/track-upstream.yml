@@ -1,27 +1,46 @@
-name: Track upstream releases
+name: Track and publish upstream releases
 
 on:
   schedule:
     - cron: '17 */2 * * *'
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Run the merge, packaging and tests without pushing or publishing
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: upstream-release-check
   cancel-in-progress: false
 
+env:
+  UPSTREAM: yuhaojie217/antigravity-community-kit
+  DRY_RUN: ${{ inputs.dry_run || false }}
+
 jobs:
-  track:
+  validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     if: github.repository == 'Sheopeard/antigravity-community-kit' && github.ref == 'refs/heads/main'
-    env:
-      GH_TOKEN: ${{ github.token }}
-      UPSTREAM: yuhaojie217/antigravity-community-kit
+    outputs:
+      upstream_tag: ${{ steps.upstream.outputs.tag }}
+      upstream_commit: ${{ steps.upstream.outputs.commit }}
+      fork_tag: ${{ steps.upstream.outputs.fork_tag }}
+      release_commit: ${{ steps.candidate.outputs.commit }}
+      sha256: ${{ steps.candidate.outputs.sha256 }}
     steps:
-      - name: Check and stage the latest upstream release
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Find the latest upstream release
+        id: upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -30,30 +49,116 @@ jobs:
             echo "::error::Unexpected upstream release tag"
             exit 1
           fi
+          git fetch --no-tags "https://github.com/$UPSTREAM.git" "refs/tags/$tag"
+          commit=$(git rev-parse 'FETCH_HEAD^{commit}')
+          printf 'tag=%s\ncommit=%s\n' "$tag" "$commit" >> "$GITHUB_OUTPUT"
+          mode=$(python scripts/release_sync.py status "$tag" "$commit")
+          if [[ "$mode" == 'current' && "$DRY_RUN" != 'true' ]]; then
+            printf 'Upstream **%s** has already been published by this fork.\n' "$tag" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          fork_tag="$tag-proxy.1"
+          if [[ "$mode" == 'current' ]]; then
+            fork_tag=$(jq -er .tag fork-version.json)
+          fi
+          printf 'fork_tag=%s\n' "$fork_tag" >> "$GITHUB_OUTPUT"
+      - name: Prepare the merged files and candidate package
+        id: candidate
+        if: steps.upstream.outputs.fork_tag != ''
+        env:
+          UPSTREAM_TAG: ${{ steps.upstream.outputs.tag }}
+          UPSTREAM_COMMIT: ${{ steps.upstream.outputs.commit }}
+          FORK_TAG: ${{ steps.upstream.outputs.fork_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          options=()
+          if [[ "$DRY_RUN" == 'true' ]]; then
+            options+=(--verify-current)
+          fi
+          commit=$(python scripts/release_sync.py prepare "$UPSTREAM_TAG" "$UPSTREAM_COMMIT" "${options[@]}")
+          sha256=$(python scripts/release_sync.py package "$commit" "$FORK_TAG" "$RUNNER_TEMP/package")
+          mkdir "$RUNNER_TEMP/kit"
+          unzip -q "$RUNNER_TEMP/package/antigravity-community-kit-$FORK_TAG.zip" -d "$RUNNER_TEMP/kit"
+          printf 'commit=%s\nsha256=%s\n' "$commit" "$sha256" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@395ad3262231945c25e8478fd5baf05154b1d79f # v6.1.0
+        if: steps.candidate.outputs.commit != ''
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify the packaged renderer, quota stream, installer and proxy
+        if: steps.candidate.outputs.commit != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/kit"
+          export PYTHONUTF8=1
+          node --check theme/dist/renderer.js
+          node --check plugins/gemini-pulse/sidecars/pulse/telemetry.mjs
+          node --check injector/custom-theme-main.js
+          node --test tests/test_fork_release.mjs tests/test_custom_proxy_main.mjs
+          python tests/test_release_install.py .
+          python tests/test_release_sync.py
+          if [[ "$DRY_RUN" == 'true' ]]; then
+            echo 'Dry run passed the packaging and release tests.' >> "$GITHUB_STEP_SUMMARY"
+          fi
 
+  review:
+    needs: validate
+    if: failure() && needs.validate.result == 'failure' && needs.validate.outputs.upstream_commit != '' && (github.event_name != 'workflow_dispatch' || !inputs.dry_run)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      UPSTREAM_TAG: ${{ needs.validate.outputs.upstream_tag }}
+      UPSTREAM_COMMIT: ${{ needs.validate.outputs.upstream_commit }}
+    steps:
+      - name: Preserve an upstream branch for manual review
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$UPSTREAM_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           git init -q
           git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
           gh auth setup-git --hostname github.com
-          git fetch --no-tags origin refs/heads/main
-          fork_head=$(git rev-parse FETCH_HEAD)
-          git fetch --no-tags "https://github.com/$UPSTREAM.git" "refs/tags/$tag"
-          upstream_commit=$(git rev-parse 'FETCH_HEAD^{commit}')
-
-          if git merge-base --is-ancestor "$upstream_commit" "$fork_head"; then
-            printf 'Upstream **%s** is already in the fork.\n' "$tag" >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-
-          candidate="upstream-release/$tag"
+          git fetch --no-tags "https://github.com/$UPSTREAM.git" "refs/tags/$UPSTREAM_TAG"
+          [[ "$(git rev-parse 'FETCH_HEAD^{commit}')" == "$UPSTREAM_COMMIT" ]]
+          candidate="upstream-release/$UPSTREAM_TAG"
           ref="refs/heads/$candidate"
           existing=$(git ls-remote origin "$ref" | cut -f1)
           if [[ -z "$existing" ]]; then
-            git push origin "$upstream_commit:$ref"
-          elif [[ "$existing" != "$upstream_commit" ]]; then
-            echo "::error::Tracking branch differs from the upstream tag. Review it before continuing."
+            git push origin "$UPSTREAM_COMMIT:$ref"
+          elif [[ "$existing" != "$UPSTREAM_COMMIT" ]]; then
+            echo "::error::Existing review branch points to a different upstream commit."
             exit 1
           fi
-
           compare="https://github.com/$GITHUB_REPOSITORY/compare/main...$candidate?expand=1"
-          printf 'Upstream **%s** is ready for review. [Compare and open a pull request](%s).\n' "$tag" "$compare" >> "$GITHUB_STEP_SUMMARY"
-          echo "::warning::Upstream $tag is ready on $candidate. Review, test and publish a fork release."
+          printf 'Upstream **%s** needs review. [Compare with main](%s).\n' "$UPSTREAM_TAG" "$compare" >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    needs: validate
+    if: needs.validate.outputs.release_commit != '' && (github.event_name != 'workflow_dispatch' || !inputs.dry_run)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      UPSTREAM_TAG: ${{ needs.validate.outputs.upstream_tag }}
+      UPSTREAM_COMMIT: ${{ needs.validate.outputs.upstream_commit }}
+      FORK_TAG: ${{ needs.validate.outputs.fork_tag }}
+      VERIFIED_COMMIT: ${{ needs.validate.outputs.release_commit }}
+      VERIFIED_SHA256: ${{ needs.validate.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Publish the exact tree that passed validation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/publish_fork_release.sh

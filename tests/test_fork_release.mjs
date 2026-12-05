@@ -35,3 +35,49 @@ test("compact telemetry emits changes to both quota pools, even within the same 
   payload.quota.pools[1].windowWeekly.remainingFraction = 0.501;
   assert.notEqual(buildTelemetrySignature(payload, true), original);
 });
+
+test("composer renders independent quota halves and shows only the five-hour number", () => {
+  function meter() {
+    const number = { dataset: {} };
+    const createArc = () => {
+      const attributes = new Map();
+      const fill = {
+        getAttribute: (name) => attributes.get(name),
+        setAttribute: (name, value) => attributes.set(name, value)
+      };
+      return { dataset: {}, querySelector: () => fill };
+    };
+    const fiveHour = createArc();
+    const weekly = createArc();
+    const children = {
+      '.agy-quota-pct': number,
+      '[data-window="5h"]': fiveHour,
+      '[data-window="weekly"]': weekly
+    };
+    return { number, fiveHour, weekly, querySelector: (selector) => children[selector] };
+  }
+  const gemini = meter();
+  const claude = meter();
+  const labels = new Map();
+  const button = {
+    querySelector: (selector) => selector === '[data-family="gemini"]' ? gemini : claude,
+    getAttribute: (name) => labels.get(name),
+    setAttribute: (name, value) => labels.set(name, value)
+  };
+  const helpers = renderer.match(/const COMPOSER_QUOTA_METERS = \[[\s\S]*?\n(?=function fmtResetCompact)/)?.[0];
+  assert.ok(helpers);
+  const render = runInNewContext(helpers + "\nrenderComposerQuota", {
+    document: { getElementById: () => button }
+  });
+  render({ pools: [
+    { family: "gemini", window5h: { remainingPct: 64 }, windowWeekly: { remainingPct: 17 } },
+    { family: "claude_gpt", window5h: { remainingPct: 37 }, windowWeekly: { remainingPct: 83 } }
+  ] });
+  assert.equal(gemini.number.textContent, "64%");
+  assert.equal(claude.number.textContent, "37%");
+  assert.equal(gemini.fiveHour.dataset.level, "good");
+  assert.equal(gemini.weekly.dataset.level, "danger");
+  assert.equal(claude.fiveHour.dataset.level, "warn");
+  assert.equal(claude.weekly.dataset.level, "good");
+  assert.match(claude.title, /83%/);
+});
