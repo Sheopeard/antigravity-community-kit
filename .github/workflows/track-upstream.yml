@@ -1,0 +1,59 @@
+name: Track upstream releases
+
+on:
+  schedule:
+    - cron: '17 */2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: upstream-release-check
+  cancel-in-progress: false
+
+jobs:
+  track:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.repository == 'Sheopeard/antigravity-community-kit' && github.ref == 'refs/heads/main'
+    env:
+      GH_TOKEN: ${{ github.token }}
+      UPSTREAM: yuhaojie217/antigravity-community-kit
+    steps:
+      - name: Check and stage the latest upstream release
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=$(gh api "repos/$UPSTREAM/releases/latest" --jq '.tag_name')
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Unexpected upstream release tag"
+            exit 1
+          fi
+
+          git init -q
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          gh auth setup-git --hostname github.com
+          git fetch --no-tags origin refs/heads/main
+          fork_head=$(git rev-parse FETCH_HEAD)
+          git fetch --no-tags "https://github.com/$UPSTREAM.git" "refs/tags/$tag"
+          upstream_commit=$(git rev-parse 'FETCH_HEAD^{commit}')
+
+          if git merge-base --is-ancestor "$upstream_commit" "$fork_head"; then
+            printf 'Upstream **%s** is already in the fork.\n' "$tag" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          candidate="upstream-release/$tag"
+          ref="refs/heads/$candidate"
+          existing=$(git ls-remote origin "$ref" | cut -f1)
+          if [[ -z "$existing" ]]; then
+            git push origin "$upstream_commit:$ref"
+          elif [[ "$existing" != "$upstream_commit" ]]; then
+            echo "::error::Tracking branch differs from the upstream tag. Review it before continuing."
+            exit 1
+          fi
+
+          compare="https://github.com/$GITHUB_REPOSITORY/compare/main...$candidate?expand=1"
+          printf 'Upstream **%s** is ready for review. [Compare and open a pull request](%s).\n' "$tag" "$compare" >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning::Upstream $tag is ready on $candidate. Review, test and publish a fork release."

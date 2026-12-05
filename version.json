@@ -1,9 +1,6 @@
 {
-  "version": "2.1.2",
-  "tag": "v2.1.2",
-  "title": "v2.1.2：一行命令一键更新 · 小人关弹窗自动唤回 · 禁动画零鬼畜",
-  "url": "https://github.com/yuhaojie217/antigravity-community-kit/releases/tag/v2.1.2",
-  "zip_url": "https://github.com/yuhaojie217/antigravity-community-kit/releases/download/v2.1.2/antigravity-community-kit-v2.1.2.zip",
-  "sha256": "5a1acba534955d785287915dad8268f39536e3c17d23970d9f3128973c62777f",
-  "notes": "1. 新增命令行一键校验更新（install.py --update 与固定 updater.py），控制中心支持一键复制更新命令\n2. 修复打开控制中心换主题或打开原生弹窗后，关闭弹窗时小人未自动唤回的问题\n3. 修复关闭界面轻量过渡动画时导致插件市场 Featured 轮播鬼畜狂切的问题\n4. 修复控制中心应用省电按钮折行问题"
+  "version": "3.0.0",
+  "tag": "v3.0.0",
+  "title": "v3.0.0: 5 Dual-Mode Themes (incl. Cyberpunk Edgerunners) + Four-State 3D Hakimi Pet",
+  "channel": "stable"
 }

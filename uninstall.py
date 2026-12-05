@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import os
 import pathlib
 import shutil
 import subprocess
@@ -13,8 +14,70 @@ ANTIGRAVITY_USER_DIR = HOME / ".gemini" / "antigravity"
 CUSTOM_THEME_DIR = ANTIGRAVITY_USER_DIR / "custom_theme"
 INJECTOR_DIR = CUSTOM_THEME_DIR / "injector"
 DEFAULT_PROXY_CONFIG = ANTIGRAVITY_USER_DIR / "proxy-config.json"
+SHORTCUTS_BACKUP_JSON = CUSTOM_THEME_DIR / "shortcuts_backup.json"
 PLUGINS_DIR = HOME / ".gemini" / "config" / "plugins"
 CONFIG_JSON = HOME / ".gemini" / "config" / "config.json"
+
+
+def restore_windows_shortcuts():
+    if sys.platform != "win32" or not SHORTCUTS_BACKUP_JSON.exists():
+        return
+    try:
+        backup = json.loads(SHORTCUTS_BACKUP_JSON.read_text(encoding="utf-8"))
+    except Exception as exc:
+        print(f"[warn] could not read {SHORTCUTS_BACKUP_JSON}: {exc}")
+        return
+    if not isinstance(backup, dict) or not backup:
+        return
+
+    ps_script = r"""
+$ErrorActionPreference = 'Stop'
+$data = $env:AGY_SC_RESTORE | ConvertFrom-Json
+$ws = New-Object -ComObject WScript.Shell
+$restored = @()
+foreach ($prop in $data.PSObject.Properties) {
+    $p = $prop.Name
+    $info = $prop.Value
+    if (-not (Test-Path -LiteralPath $p)) { continue }
+    $sc = $ws.CreateShortcut($p)
+    if ($info.target) { $sc.TargetPath = [string]$info.target }
+    $sc.Arguments = if ($null -ne $info.arguments) { [string]$info.arguments } else { '' }
+    if ($info.icon) { $sc.IconLocation = [string]$info.icon }
+    if ($info.workdir) { $sc.WorkingDirectory = [string]$info.workdir }
+    if ($info.style) { $sc.WindowStyle = [int]$info.style }
+    $sc.Save()
+    $restored += $p
+}
+$restored | ConvertTo-Json -Compress
+"""
+    env = os.environ.copy()
+    env["AGY_SC_RESTORE"] = json.dumps(backup, ensure_ascii=False)
+    try:
+        res = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", ps_script],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=env,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        if res.returncode == 0:
+            raw_out = (res.stdout or "").strip()
+            if raw_out:
+                items = json.loads(raw_out)
+                if isinstance(items, str):
+                    items = [items]
+                for p in items:
+                    print(f"[ok] restored Windows shortcut: {p}")
+            try:
+                SHORTCUTS_BACKUP_JSON.unlink()
+            except OSError:
+                pass
+        else:
+            print(f"[warn] shortcut restore failed: {(res.stderr or '').strip()[:160]}")
+    except Exception as exc:
+        print(f"[warn] shortcut restore failed: {exc}")
 
 
 def main():
@@ -40,11 +103,13 @@ def main():
         print("[abort] Please close Antigravity completely and re-run uninstall.py.")
         return res.returncode
 
+    restore_windows_shortcuts()
+
     if args.keep_assets:
         print("[ok] official app.asar restored (assets/plugins/proxy-config kept).")
         return 0
 
-    for pname in ("gemini-pulse", "theme-canvas"):
+    for pname in ("gemini-pulse", "theme-canvas", "hakimi-pet"):
         pdir = PLUGINS_DIR / pname
         if pdir.exists():
             shutil.rmtree(pdir)
@@ -54,7 +119,7 @@ def main():
         try:
             cfg = json.loads(CONFIG_JSON.read_text(encoding="utf-8"))
             plugins = cfg.get("plugins") or {}
-            for pname in ("gemini-pulse", "theme-canvas"):
+            for pname in ("gemini-pulse", "theme-canvas", "hakimi-pet"):
                 plugins.pop(pname, None)
             sidecars = cfg.get("sidecars") or {}
             sidecars.pop("gemini-pulse/pulse", None)

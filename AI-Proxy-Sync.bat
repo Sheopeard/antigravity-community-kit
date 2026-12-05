@@ -678,28 +678,13 @@ function Invoke-CommunityKitUpdate([switch]$DryRun) {
     }
 
     $paths = Find-ToolkitPaths
-    $updaterTarget = if ($paths.UpdaterPy) { $paths.UpdaterPy } elseif ($paths.InstallPy) { $paths.InstallPy } else { $null }
+    $updaterTarget = @($paths.UpdaterPy, $paths.InstallPy) | Where-Object {
+        $_ -and ([System.IO.File]::ReadAllText($_, [System.Text.Encoding]::UTF8) -match 'REPO_SLUG = "Sheopeard/antigravity-community-kit"')
+    } | Select-Object -First 1
     if (-not $updaterTarget) {
-        Write-Host '[错误] 未找到 updater.py 或 install.py，请先运行一次安装脚本。' -ForegroundColor Red
+        Write-Host '[错误] 请先安装 Fork 版 Community Kit，安装包见 Sheopeard/antigravity-community-kit 的 Releases。' -ForegroundColor Red
         return $false
     }
-
-    $deployedInjector = Join-Path $env:USERPROFILE '.gemini\antigravity\custom_theme\injector'
-    $deployedProxyMain = Join-Path $deployedInjector 'custom-proxy-main.js'
-    $deployedPatcher = Join-Path $deployedInjector 'patch_asar_stable.py'
-    $deployedUpdater = Join-Path $env:USERPROFILE '.gemini\antigravity\custom_theme\updater.py'
-
-    $bakProxyMain = if (Test-Path $deployedProxyMain) { [System.IO.File]::ReadAllBytes($deployedProxyMain) } elseif ($paths.ProxyMainJs) { [System.IO.File]::ReadAllBytes($paths.ProxyMainJs) } else { $null }
-    $bakPatcher = if ((Test-Path $deployedPatcher) -and ([System.IO.File]::ReadAllText($deployedPatcher, [System.Text.Encoding]::UTF8) -match 'agy-proxy-session-v1')) {
-        [System.IO.File]::ReadAllBytes($deployedPatcher)
-    } elseif ($paths.PatcherPy -and ([System.IO.File]::ReadAllText($paths.PatcherPy, [System.Text.Encoding]::UTF8) -match 'agy-proxy-session-v1')) {
-        [System.IO.File]::ReadAllBytes($paths.PatcherPy)
-    } else { $null }
-    $bakUpdater = if ((Test-Path $deployedUpdater) -and ([System.IO.File]::ReadAllText($deployedUpdater, [System.Text.Encoding]::UTF8) -match '_preserve_in_app_proxy_files')) {
-        [System.IO.File]::ReadAllBytes($deployedUpdater)
-    } elseif ($paths.InstallPy -and ([System.IO.File]::ReadAllText($paths.InstallPy, [System.Text.Encoding]::UTF8) -match '_preserve_in_app_proxy_files')) {
-        [System.IO.File]::ReadAllBytes($paths.InstallPy)
-    } else { $null }
 
     $agy = Read-AntigravityProxyStatus
     $prevHttp = $env:HTTP_PROXY
@@ -730,27 +715,6 @@ function Invoke-CommunityKitUpdate([switch]$DryRun) {
         $env:NO_PROXY = $prevNo
         $env:PYTHONUTF8 = $prevPyUtf8
         $env:PYTHONIOENCODING = $prevPyIoEnc
-    }
-
-    if (-not $DryRun) {
-        $restoredAny = $false
-        if ($bakProxyMain -and -not (Test-Path $deployedProxyMain)) {
-            New-Item -ItemType Directory -Path $deployedInjector -Force | Out-Null
-            [System.IO.File]::WriteAllBytes($deployedProxyMain, $bakProxyMain)
-            $restoredAny = $true
-        }
-        if ($bakPatcher -and ((-not (Test-Path $deployedPatcher)) -or ([System.IO.File]::ReadAllText($deployedPatcher, [System.Text.Encoding]::UTF8) -notmatch 'agy-proxy-session-v1'))) {
-            New-Item -ItemType Directory -Path $deployedInjector -Force | Out-Null
-            [System.IO.File]::WriteAllBytes($deployedPatcher, $bakPatcher)
-            $restoredAny = $true
-        }
-        if ($bakUpdater -and ((-not (Test-Path $deployedUpdater)) -or ([System.IO.File]::ReadAllText($deployedUpdater, [System.Text.Encoding]::UTF8) -notmatch '_preserve_in_app_proxy_files'))) {
-            [System.IO.File]::WriteAllBytes($deployedUpdater, $bakUpdater)
-            $restoredAny = $true
-        }
-        if ($restoredAny) {
-            Write-Host '[保护] 已自动保留本地应用内代理补丁模块与 updater.py。' -ForegroundColor Green
-        }
     }
 
     if ($exitCode -eq 0) {

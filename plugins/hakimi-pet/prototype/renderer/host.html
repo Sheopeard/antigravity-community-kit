@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self';">
+  <title>Hakimi Pet Prototype Host Harness</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 14px;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-size: 13px;
+    }
+    h1 {
+      margin: 0 0 8px 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .row {
+      display: flex;
+      gap: 12px;
+      align-items: stretch;
+    }
+    #dock-zone {
+      width: 148px;
+      height: 158px;
+      border-radius: 12px;
+      border: 2px dashed #64748b;
+      background: rgba(30, 41, 59, 0.9);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      user-select: none;
+      transition: border-color 120ms ease, background 120ms ease;
+    }
+    #dock-zone.snap-active {
+      border-color: #38bdf8;
+      background: rgba(56, 189, 248, 0.16);
+    }
+    #dock-zone.out {
+      opacity: 0.6;
+    }
+    #dock-avatar {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #f97316, #6366f1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 8px;
+      pointer-events: none;
+    }
+    .panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .section-label {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    button {
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f1f5f9;
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
+    button:hover { background: #334155; }
+    button.danger { border-color: #ef4444; color: #fecaca; }
+    #status, #meta-status {
+      padding: 6px 8px;
+      background: #1e293b;
+      border-radius: 6px;
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      line-height: 1.4;
+    }
+    #log {
+      margin-top: 10px;
+      height: 150px;
+      overflow-y: auto;
+      background: #020617;
+      border: 1px solid #1e293b;
+      border-radius: 6px;
+      padding: 8px;
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <h1>Hakimi Pet Local Host Harness (DIP / Local Named Pipe)</h1>
+  <div class="row">
+    <div id="dock-zone" title="Hold and drag outside this host window">
+      <div id="dock-avatar">PET</div>
+      <div id="dock-label">Hold &amp; Drag Out</div>
+    </div>
+    <div class="panel">
+      <div class="section-label">Work State &amp; Lifecycle</div>
+      <div class="btn-group">
+        <button data-state="idle">State: idle</button>
+        <button data-state="think">State: think</button>
+        <button data-state="type">State: type</button>
+        <button data-state="done">State: done</button>
+        <button id="btn-recall">Recall to Dock</button>
+        <button id="btn-cancel">Send Cancel</button>
+        <button id="btn-stale">Send Stale Msg (seq=0)</button>
+        <button id="btn-shutdown" class="danger">Close Host (Reclaim Pet)</button>
+      </div>
+
+      <div class="section-label">Quota Hover Samples (5h + Today Tokens)</div>
+      <div class="btn-group">
+        <button data-quota="normal">Sample: 78% / 42.5K</button>
+        <button data-quota="zero">Sample: 100% / 0</button>
+        <button data-quota="weekly-only">Sample: Weekly Only (No 5h)</button>
+        <button data-quota="empty">Sample: Empty</button>
+      </div>
+
+      <div class="section-label">Menu Actions Verification</div>
+      <div class="btn-group">
+        <button data-action="new-chat">Cmd: New Chat</button>
+        <button data-action="gemini-live">Cmd: Gemini Live</button>
+        <button data-action="return-to-dock">Cmd: Return Dock</button>
+        <button data-action="meow">Cmd: Meow</button>
+      </div>
+
+      <div id="status">Waiting for handshake...</div>
+      <div id="meta-status">assets=placeholder | demoNewChat=0 | quota=-</div>
+    </div>
+  </div>
+  <div id="log"></div>
+  <script src="./host-renderer.js"></script>
+</body>
+</html>

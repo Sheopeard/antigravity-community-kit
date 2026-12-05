@@ -2,16 +2,45 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import http from "node:http";
 import https from "node:https";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-const HOME = homedir();
-const AGY_DIR = join(HOME, ".gemini", "antigravity");
-const BRAIN_DIR = join(AGY_DIR, "brain");
-const DB_PATH = join(AGY_DIR, "conversation_summaries.db");
-const CONFIG_DIR = join(HOME, ".gemini", "config");
-const DATA_DIR = process.env.ANTIGRAVITY_SIDECAR_DATA_DIR || join(AGY_DIR, "sidecar_data", "gemini-pulse");
-const SETTINGS_PATH = join(DATA_DIR, "settings.json");
+const RESERVED_CONV_IDS = new Set(["auto", "blank", "__blank__", "none", "null", "undefined", "invalid"]);
+const CONV_ID_RX = /^[a-z0-9][a-z0-9_-]{3,127}$/i;
+
+export function getTelemetryPaths() {
+  const home = process.env.ANTIGRAVITY_HOME || homedir();
+  const agyDir = process.env.ANTIGRAVITY_DIR || join(home, ".gemini", "antigravity");
+  const brainDir = process.env.ANTIGRAVITY_BRAIN_DIR || join(agyDir, "brain");
+  const dbPath = process.env.ANTIGRAVITY_DB_PATH || join(agyDir, "conversation_summaries.db");
+  const configDir = process.env.ANTIGRAVITY_CONFIG_DIR || join(home, ".gemini", "config");
+  const dataDir = process.env.ANTIGRAVITY_SIDECAR_DATA_DIR || join(agyDir, "sidecar_data", "gemini-pulse");
+  const settingsPath = join(dataDir, "settings.json");
+  return { home, agyDir, brainDir, dbPath, configDir, dataDir, settingsPath };
+}
+
+export function isValidConversationId(raw) {
+  if (typeof raw !== "string") return false;
+  const s = raw.trim();
+  if (!s || s.length < 4 || s.length > 128) return false;
+  if (RESERVED_CONV_IDS.has(s.toLowerCase())) return false;
+  if (s.includes("..") || s.includes("/") || s.includes("\\")) return false;
+  return CONV_ID_RX.test(s);
+}
+
+export function normalizeConvParam(raw) {
+  if (raw === null || raw === undefined) return { kind: "auto", convId: "auto" };
+  const s = String(raw).trim();
+  if (!s || s.toLowerCase() === "auto") return { kind: "auto", convId: "auto" };
+  const low = s.toLowerCase();
+  if (low === "blank" || low === "__blank__" || low === "none") {
+    return { kind: "blank", convId: "blank" };
+  }
+  if (isValidConversationId(s)) {
+    return { kind: "explicit", convId: s };
+  }
+  return { kind: "invalid", convId: "invalid" };
+}
 
 const DEFAULT_SETTINGS = {
   capMode: "compact",  // "compact" (512K Antigravity auto-compaction ceiling) | "physical" (1M real model window)
@@ -19,9 +48,10 @@ const DEFAULT_SETTINGS = {
 };
 
 export function loadSettings() {
+  const { settingsPath } = getTelemetryPaths();
   try {
-    if (existsSync(SETTINGS_PATH)) {
-      const raw = JSON.parse(readFileSync(SETTINGS_PATH, "utf8"));
+    if (existsSync(settingsPath)) {
+      const raw = JSON.parse(readFileSync(settingsPath, "utf8"));
       return { ...DEFAULT_SETTINGS, ...raw };
     }
   } catch {}
@@ -29,11 +59,12 @@ export function loadSettings() {
 }
 
 export function saveSettings(patch) {
+  const { settingsPath } = getTelemetryPaths();
   const next = { ...loadSettings(), ...(patch || {}) };
   if (next.capMode !== "compact" && next.capMode !== "physical") next.capMode = "compact";
   try {
-    mkdirSync(dirname(SETTINGS_PATH), { recursive: true });
-    writeFileSync(SETTINGS_PATH, JSON.stringify(next, null, 2), "utf8");
+    mkdirSync(dirname(settingsPath), { recursive: true });
+    writeFileSync(settingsPath, JSON.stringify(next, null, 2), "utf8");
   } catch {}
   return next;
 }
@@ -312,28 +343,30 @@ async function loadQuota(force) {
 
 // ---------------- Local Workspace Overhead Estimation ----------------
 
-let staticOverheadCache = { ts: 0, rulesTokens: 1200, skillsTokens: 2400, mcpTokens: 2800 };
+let staticOverheadCache = { ts: 0, key: "", rulesTokens: 1200, skillsTokens: 2400, mcpTokens: 2800 };
 
 function getStaticPromptOverhead() {
+  const { home, agyDir, configDir } = getTelemetryPaths();
+  const key = `${home}|${agyDir}|${configDir}`;
   const now = Date.now();
-  if (now - staticOverheadCache.ts < 30000) return staticOverheadCache;
+  if (staticOverheadCache.key === key && now - staticOverheadCache.ts < 30000) return staticOverheadCache;
   let rulesChars = 0;
   let skillsCount = 0;
   let mcpToolsCount = 0;
   try {
-    const geminiMd = join(HOME, ".gemini", "GEMINI.md");
+    const geminiMd = join(home, ".gemini", "GEMINI.md");
     if (existsSync(geminiMd)) rulesChars += statSync(geminiMd).size;
-    const rulesDir = join(CONFIG_DIR, "rules");
+    const rulesDir = join(configDir, "rules");
     if (existsSync(rulesDir)) {
       for (const f of readdirSync(rulesDir)) {
         try { rulesChars += statSync(join(rulesDir, f)).size; } catch {}
       }
     }
-    const skillsDir = join(CONFIG_DIR, "skills");
+    const skillsDir = join(configDir, "skills");
     if (existsSync(skillsDir)) skillsCount += readdirSync(skillsDir).length;
-    const pluginsDir = join(CONFIG_DIR, "plugins");
+    const pluginsDir = join(configDir, "plugins");
     if (existsSync(pluginsDir)) skillsCount += readdirSync(pluginsDir).length * 2;
-    const mcpRoot = join(AGY_DIR, "mcp");
+    const mcpRoot = join(agyDir, "mcp");
     if (existsSync(mcpRoot)) {
       for (const srv of readdirSync(mcpRoot)) {
         try { mcpToolsCount += readdirSync(join(mcpRoot, srv)).filter((x) => x.endsWith(".json")).length; } catch {}
@@ -342,6 +375,7 @@ function getStaticPromptOverhead() {
   } catch {}
   staticOverheadCache = {
     ts: now,
+    key,
     rulesTokens: Math.max(600, Math.round(rulesChars / 3.2)),
     skillsTokens: Math.max(900, skillsCount * 115),
     mcpTokens: Math.max(1200, 2200 + mcpToolsCount * 55)
@@ -351,12 +385,51 @@ function getStaticPromptOverhead() {
 
 // ---------------- Conversation Discovery & Transcript Parsing ----------------
 
+function lookupConversationTitleInDb(convId, dbPath) {
+  if (!convId || !existsSync(dbPath)) return "";
+  let db = null;
+  try {
+    db = new DatabaseSync(dbPath, { readOnly: true });
+    const row = db.prepare(`
+      SELECT title
+      FROM conversation_summaries
+      WHERE conversation_id = ?
+      LIMIT 1
+    `).get(convId);
+    return row && row.title ? String(row.title) : "";
+  } catch {
+    return "";
+  } finally {
+    try { db?.close(); } catch {}
+  }
+}
+
+export function resolveExplicitConversation(convId) {
+  if (!isValidConversationId(convId)) return null;
+  const { brainDir, dbPath } = getTelemetryPaths();
+  const rootAbs = resolve(brainDir);
+  const convAbs = resolve(rootAbs, convId);
+  if (convAbs !== rootAbs && !convAbs.startsWith(rootAbs + sep)) {
+    return null;
+  }
+  const logPath = join(convAbs, ".system_generated", "logs", "transcript.jsonl");
+  const title = lookupConversationTitleInDb(convId, dbPath);
+  if (existsSync(logPath)) {
+    try {
+      const st = statSync(logPath);
+      return { id: convId, title, logPath, mtimeMs: st.mtimeMs, size: st.size, hasLog: true };
+    } catch {}
+  }
+  return { id: convId, title, logPath, mtimeMs: 0, size: 0, hasLog: false };
+}
+
 export function listConversations(limit = 16) {
+  const { brainDir, dbPath } = getTelemetryPaths();
   const items = [];
-  if (existsSync(DB_PATH)) {
+  if (existsSync(dbPath)) {
     let db = null;
     try {
-      db = new DatabaseSync(DB_PATH, { readOnly: true });
+      db = new DatabaseSync(dbPath, { readOnly: true });
       const rows = db.prepare(`
         SELECT conversation_id, title, last_user_input_time, last_modified_time
         FROM conversation_summaries
@@ -368,11 +441,12 @@ export function listConversations(limit = 16) {
 
       for (const row of rows) {
         const id = row.conversation_id;
-        const logPath = join(BRAIN_DIR, id, ".system_generated", "logs", "transcript.jsonl");
+        if (!isValidConversationId(id)) continue;
+        const logPath = join(brainDir, id, ".system_generated", "logs", "transcript.jsonl");
         if (!existsSync(logPath)) continue;
         try {
           const st = statSync(logPath);
-          items.push({ id, title: row.title || "", logPath, mtimeMs: st.mtimeMs, size: st.size });
+          items.push({ id, title: row.title || "", logPath, mtimeMs: st.mtimeMs, size: st.size, hasLog: true });
           if (items.length >= limit) break;
         } catch {}
       }
@@ -381,15 +455,15 @@ export function listConversations(limit = 16) {
     }
   }
 
-  if (items.length === 0 && existsSync(BRAIN_DIR)) {
+  if (items.length === 0 && existsSync(brainDir)) {
     try {
-      for (const ent of readdirSync(BRAIN_DIR, { withFileTypes: true })) {
-        if (!ent.isDirectory()) continue;
-        const logPath = join(BRAIN_DIR, ent.name, ".system_generated", "logs", "transcript.jsonl");
+      for (const ent of readdirSync(brainDir, { withFileTypes: true })) {
+        if (!ent.isDirectory() || !isValidConversationId(ent.name)) continue;
+        const logPath = join(brainDir, ent.name, ".system_generated", "logs", "transcript.jsonl");
         if (!existsSync(logPath)) continue;
         try {
           const st = statSync(logPath);
-          items.push({ id: ent.name, title: "", logPath, mtimeMs: st.mtimeMs, size: st.size });
+          items.push({ id: ent.name, title: "", logPath, mtimeMs: st.mtimeMs, size: st.size, hasLog: true });
         } catch {}
       }
     } catch {}
@@ -443,7 +517,8 @@ export function parseConversationTranscript(logPath, modelCaps = {}, capMode = "
   }
   const memoKey = `${logPath}:${capMode}`;
   const hit = transcriptMemo.get(memoKey);
-  if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) {
+  const isHotFile = Math.abs(Date.now() - st.mtimeMs) < 2500;
+  if (!isHotFile && hit && hit.mtimeMs === st.mtimeMs && hit.ctimeMs === st.ctimeMs && hit.size === st.size) {
     return hit.data;
   }
 
@@ -636,18 +711,28 @@ export function parseConversationTranscript(logPath, modelCaps = {}, capMode = "
   };
 
   if (transcriptMemo.size > 40) transcriptMemo.clear();
-  transcriptMemo.set(memoKey, { mtimeMs: st.mtimeMs, size: st.size, data: result });
+  transcriptMemo.set(memoKey, { mtimeMs: st.mtimeMs, ctimeMs: st.ctimeMs, size: st.size, data: result });
   return result;
 }
 
 // ---------------- 7-Day Multi-Session Trend Aggregator ----------------
 
-let sevenDayCache = { ts: 0, days: [], models: [], totals: { tokens: 0, cacheSavedPct: 0 } };
+let sevenDayCache = { ts: 0, brainDir: "", days: [], models: [], totals: { tokens: 0, output: 0, cacheHitPct: 0 } };
 const perFileDayMemo = new Map();
 
+export function resetTelemetryCaches() {
+  transcriptMemo.clear();
+  perFileDayMemo.clear();
+  sevenDayCache = { ts: 0, brainDir: "", days: [], models: [], totals: { tokens: 0, output: 0, cacheHitPct: 0 } };
+  staticOverheadCache = { ts: 0, key: "", rulesTokens: 1200, skillsTokens: 2400, mcpTokens: 2800 };
+  quotaCache = { ts: 0, lastTryTs: 0, pools: [], modelCaps: {}, account: "", error: null };
+  staticMetaCache = { ts: 0, lastTryTs: 0, modelCaps: {}, account: "" };
+}
+
 export function buildSevenDayTrend() {
+  const { brainDir } = getTelemetryPaths();
   const now = Date.now();
-  if (now - sevenDayCache.ts < 15000 && sevenDayCache.days.length > 0) {
+  if (sevenDayCache.brainDir === brainDir && now - sevenDayCache.ts < 15000 && sevenDayCache.days.length > 0) {
     return sevenDayCache;
   }
 
@@ -663,18 +748,19 @@ export function buildSevenDayTrend() {
   const cutoffMs = now - 7.5 * 86400000;
   const modelMap = new Map();
 
-  if (existsSync(BRAIN_DIR)) {
+  if (existsSync(brainDir)) {
     try {
-      for (const ent of readdirSync(BRAIN_DIR, { withFileTypes: true })) {
+      for (const ent of readdirSync(brainDir, { withFileTypes: true })) {
         if (!ent.isDirectory()) continue;
-        const lp = join(BRAIN_DIR, ent.name, ".system_generated", "logs", "transcript.jsonl");
+        const lp = join(brainDir, ent.name, ".system_generated", "logs", "transcript.jsonl");
         if (!existsSync(lp)) continue;
         let st;
         try { st = statSync(lp); } catch { continue; }
         if (st.mtimeMs < cutoffMs) continue;
 
         let fileRecords = perFileDayMemo.get(lp);
-        if (!fileRecords || fileRecords.mtimeMs !== st.mtimeMs || fileRecords.size !== st.size) {
+        const isHot = Math.abs(now - st.mtimeMs) < 2500;
+        if (isHot || !fileRecords || fileRecords.mtimeMs !== st.mtimeMs || fileRecords.ctimeMs !== st.ctimeMs || fileRecords.size !== st.size) {
           const recs = [];
           try {
             const txt = readFileSync(lp, "utf8");
@@ -694,7 +780,7 @@ export function buildSevenDayTrend() {
               });
             }
           } catch {}
-          fileRecords = { mtimeMs: st.mtimeMs, size: st.size, recs };
+          fileRecords = { mtimeMs: st.mtimeMs, ctimeMs: st.ctimeMs, size: st.size, recs };
           perFileDayMemo.set(lp, fileRecords);
         }
 
@@ -733,6 +819,7 @@ export function buildSevenDayTrend() {
 
   sevenDayCache = {
     ts: now,
+    brainDir,
     days,
     models,
     totals: {
@@ -747,15 +834,52 @@ export function buildSevenDayTrend() {
 export async function buildFullTelemetryPayload({ convId = "auto", forceQuota = false, compact = false } = {}) {
   const settings = loadSettings();
   const quota = await fetchQuotaSnapshot(forceQuota);
-  const conversations = listConversations(compact && convId === "auto" ? 1 : 15);
+  const parsedConv = normalizeConvParam(convId);
 
-  let target = conversations[0] || null;
-  if (convId && convId !== "auto") {
-    const found = conversations.find((c) => c.id === convId);
-    if (found) target = found;
+  const needListLimit = compact
+    ? (parsedConv.kind === "auto" ? 1 : 0)
+    : 15;
+  const conversations = needListLimit > 0 ? listConversations(needListLimit) : [];
+
+  let target = null;
+  let parsedMetrics = null;
+  let fullMetrics = null;
+  let conversationState = "empty";
+
+  if (parsedConv.kind === "blank") {
+    conversationState = "blank";
+  } else if (parsedConv.kind === "invalid") {
+    conversationState = "invalid";
+  } else if (parsedConv.kind === "explicit") {
+    target = conversations.find((c) => c.id === parsedConv.convId) || resolveExplicitConversation(parsedConv.convId);
+    if (target && target.hasLog !== false && target.logPath) {
+      parsedMetrics = parseConversationTranscript(target.logPath, quota.modelCaps, settings.capMode);
+    }
+    if (parsedMetrics && (parsedMetrics.steps > 0 || parsedMetrics.latestContextTokens > 0)) {
+      fullMetrics = parsedMetrics;
+      conversationState = "ready";
+    } else {
+      fullMetrics = null;
+      conversationState = "waiting";
+    }
+  } else {
+    target = conversations[0] || null;
+    if (target && target.logPath) {
+      parsedMetrics = parseConversationTranscript(target.logPath, quota.modelCaps, settings.capMode);
+      if (parsedMetrics && (parsedMetrics.steps > 0 || parsedMetrics.latestContextTokens > 0)) {
+        fullMetrics = parsedMetrics;
+        conversationState = "ready";
+      } else {
+        fullMetrics = null;
+        conversationState = "waiting";
+      }
+    } else {
+      conversationState = "empty";
+    }
   }
 
-  const fullMetrics = target ? parseConversationTranscript(target.logPath, quota.modelCaps, settings.capMode) : null;
+  const activeConversationId = target ? target.id : null;
+  const activeTitle = (target && target.title) || parsedMetrics?.titlePreview || "";
   const activePool = activeQuotaPool(quota.pools, [fullMetrics?.activeModelLabel, fullMetrics?.activeModel].filter(Boolean).join(" "));
 
   if (compact) {
@@ -765,8 +889,10 @@ export async function buildFullTelemetryPayload({ convId = "auto", forceQuota = 
       metrics = lite;
     }
     return {
-      activeConversationId: target ? target.id : null,
-      activeTitle: (target && target.title) || fullMetrics?.titlePreview || "",
+      requestedConv: parsedConv.convId,
+      conversationState,
+      activeConversationId,
+      activeTitle,
       settings,
       quota: {
         pools: quota.pools,
@@ -783,9 +909,11 @@ export async function buildFullTelemetryPayload({ convId = "auto", forceQuota = 
   const trend7d = buildSevenDayTrend();
 
   return {
-    activeConversationId: target ? target.id : null,
-    activeTitle: (target && target.title) || fullMetrics?.titlePreview || "",
-    mode: convId && convId !== "auto" ? "pinned" : "auto",
+    requestedConv: parsedConv.convId,
+    conversationState,
+    activeConversationId,
+    activeTitle,
+    mode: parsedConv.kind === "explicit" ? "pinned" : parsedConv.kind,
     conversations: conversations.map((c) => ({
       id: c.id,
       title: c.title || "",
