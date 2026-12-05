@@ -15,6 +15,17 @@
      - Tab close buttons always clickable
    ============================================================ */
 
+@property --agy-border-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 235deg;
+}
+
+@keyframes agy-composer-border-flow {
+  from { --agy-border-angle: 235deg; }
+  to   { --agy-border-angle: 595deg; }
+}
+
 /* ==================== 1. THEME TOKENS (v2.2.3: 4 art-style skins x light/dark + off) ==================== */
 
 /* 1.0 Shared defaults (also used by off) */
@@ -2365,3 +2376,131 @@ html[data-agy-theme="edgerunners"][data-agy-chat="1"] #agy-art-layer .agy-art-ed
   #agy-art-layer .agy-art-edgerunners .er-slash path { animation: none !important; }
 }
 /* ===== EDGERUNNERS-SKIN v1 END ===== */
+
+/* ============================================================
+   5. FULL-PERIMETER GRADIENT COMPOSER BORDER + UI MOTION FLOW
+      - Restores crisp 2px full-perimeter rainbow/themed gradient
+        borders on all 5 themes (Light, Dark & Edgerunners variants).
+      - Linked to "界面轻量过渡动画" (kitPrefs.uiMotion):
+        * OFF (html[data-agy-motion="off"]): crisp static gradient border
+        * ON  (default / toggled on): smooth continuous perimeter flow
+   ============================================================ */
+
+/* 5.1 Google Prism (default & light) */
+html:not([data-agy-theme]),
+html[data-agy-theme="google"] {
+  --agy-ring-stops: #4285F4 0%, #EA4335 28%, #FBBC04 54%, #34A853 78%, #4285F4 100%;
+  --agy-ring-glow: 0 6px 22px -6px rgba(66, 133, 244, 0.34), 0 0 0 1px rgba(66, 133, 244, 0.14);
+  --agy-ring-dur: 5.6s;
+}
+html:not([data-agy-theme]) body.theme-dark,
+html[data-agy-theme="google"] body.theme-dark {
+  --agy-ring-stops: #669DF6 0%, #F28B82 28%, #FDD663 54%, #81C995 78%, #669DF6 100%;
+  --agy-ring-glow: 0 6px 24px -6px rgba(102, 157, 246, 0.42), 0 0 0 1px rgba(102, 157, 246, 0.18);
+  --agy-ring-dur: 5.6s;
+}
+
+/* 5.2 Nebula Purple (light & dark) */
+html[data-agy-theme="nebula"] {
+  --agy-ring-stops: #7C5CE6 0%, #EC6BC4 30%, #E2B75B 58%, #5BA4F5 82%, #7C5CE6 100%;
+  --agy-ring-glow: 0 6px 24px -6px rgba(124, 92, 230, 0.38), 0 0 0 1px rgba(236, 107, 196, 0.16);
+  --agy-ring-dur: 5.2s;
+}
+html[data-agy-theme="nebula"] body.theme-dark {
+  --agy-ring-stops: #A586FF 0%, #F48FD8 30%, #F0D594 58%, #7CC0FF 82%, #A586FF 100%;
+  --agy-ring-glow: 0 6px 26px -6px rgba(165, 134, 255, 0.46), 0 0 0 1px rgba(244, 143, 216, 0.20);
+  --agy-ring-dur: 5.2s;
+}
+
+/* 5.3 Kanagawa Ukiyo-e (light & dark) */
+html[data-agy-theme="kanagawa"] {
+  --agy-ring-stops: #1D4E7A 0%, #4A8BA8 30%, #C89B3C 58%, #C84B31 82%, #1D4E7A 100%;
+  --agy-ring-glow: 0 6px 22px -6px rgba(29, 78, 122, 0.34), 0 0 0 1px rgba(200, 155, 60, 0.18);
+  --agy-ring-dur: 6.2s;
+}
+html[data-agy-theme="kanagawa"] body.theme-dark {
+  --agy-ring-stops: #6B9BD2 0%, #7FB4CA 30%, #E6C384 58%, #E46876 82%, #6B9BD2 100%;
+  --agy-ring-glow: 0 6px 24px -6px rgba(127, 180, 202, 0.40), 0 0 0 1px rgba(230, 195, 132, 0.20);
+  --agy-ring-dur: 6.2s;
+}
+
+/* 5.4 Bauhaus Primary (light & dark) */
+html[data-agy-theme="bauhaus"] {
+  --agy-ring-stops: #D93829 0%, #E8B931 32%, #1E56A0 64%, #2B2B2B 84%, #D93829 100%;
+  --agy-ring-glow: 0 6px 20px -6px rgba(30, 86, 160, 0.32), 0 0 0 1px rgba(217, 56, 41, 0.16);
+  --agy-ring-dur: 5.8s;
+}
+html[data-agy-theme="bauhaus"] body.theme-dark {
+  --agy-ring-stops: #EE5A47 0%, #F2C94C 32%, #4E8EE0 64%, #D9D2C5 84%, #EE5A47 100%;
+  --agy-ring-glow: 0 6px 22px -6px rgba(78, 142, 224, 0.38), 0 0 0 1px rgba(242, 201, 76, 0.20);
+  --agy-ring-dur: 5.8s;
+}
+
+/* 5.5 Cyberpunk Edgerunners (default Showtime & Nighttime variant) */
+html[data-agy-theme="edgerunners"] {
+  --agy-ring-stops: #00E5FF 0%, #F2F400 34%, #FF2FB0 68%, #00E5FF 100%;
+  --agy-ring-glow: 0 0 26px -6px rgba(242, 244, 0, 0.45), 0 0 16px -4px rgba(0, 229, 255, 0.35);
+  --agy-ring-dur: 3.6s;
+}
+html[data-agy-theme="edgerunners"][data-er-variant="nighttime"] {
+  --agy-ring-stops: #7DF2D8 0%, #FF2FB0 34%, #B44DFF 68%, #7DF2D8 100%;
+  --agy-ring-glow: 0 0 26px -6px rgba(255, 47, 176, 0.48), 0 0 16px -4px rgba(125, 242, 216, 0.35);
+  --agy-ring-dur: 3.8s;
+}
+
+/* 5.6 Unified 2px Full-Perimeter Gradient Frame (crisp opaque interior, no rainbow bleed) */
+html:not([data-agy-theme="off"]) .surface-composer {
+  --agy-border-angle: 235deg;
+  background:
+    linear-gradient(var(--gs-side-elev), var(--gs-side-elev)) padding-box,
+    conic-gradient(from var(--agy-border-angle), var(--agy-ring-stops)) border-box !important;
+  border: 2px solid transparent !important;
+}
+html:not([data-agy-theme="off"]) .surface-composer-card {
+  background: transparent !important;
+}
+html[data-agy-theme="edgerunners"] .surface-composer {
+  background:
+    linear-gradient(#10101A, #10101A) padding-box,
+    conic-gradient(from var(--agy-border-angle), var(--agy-ring-stops)) border-box !important;
+  border: 2px solid transparent !important;
+}
+html[data-agy-theme="edgerunners"] .surface-composer-card {
+  background: transparent !important;
+}
+
+/* 5.7 Motion ON: smooth flowing gradient around the entire border */
+html:not([data-agy-theme="off"]):not([data-agy-motion="off"]) .surface-composer {
+  animation: agy-composer-border-flow var(--agy-ring-dur, 5.6s) linear infinite !important;
+  box-shadow: var(--gs-shadow-card), var(--agy-ring-glow) !important;
+}
+html:not([data-agy-theme="off"]):not([data-agy-motion="off"]) .surface-composer:focus-within {
+  animation: agy-composer-border-flow calc(var(--agy-ring-dur, 5.6s) * 0.65) linear infinite !important;
+  box-shadow: var(--gs-shadow-focus), var(--agy-ring-glow) !important;
+}
+
+/* 5.8 Motion OFF (low-power switch off): static crisp full-perimeter gradient, zero animation */
+html:not([data-agy-theme="off"])[data-agy-motion="off"] .surface-composer,
+html:not([data-agy-theme="off"])[data-agy-motion="off"] .surface-composer:focus-within {
+  --agy-border-angle: 235deg;
+  animation: none !important;
+  background:
+    linear-gradient(var(--gs-side-elev), var(--gs-side-elev)) padding-box,
+    conic-gradient(from 235deg, var(--agy-ring-stops)) border-box !important;
+  border: 2px solid transparent !important;
+}
+html[data-agy-theme="edgerunners"][data-agy-motion="off"] .surface-composer,
+html[data-agy-theme="edgerunners"][data-agy-motion="off"] .surface-composer:focus-within {
+  --agy-border-angle: 235deg;
+  animation: none !important;
+  background:
+    linear-gradient(#10101A, #10101A) padding-box,
+    conic-gradient(from 235deg, var(--agy-ring-stops)) border-box !important;
+  border: 2px solid transparent !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-agy-theme="off"]) .surface-composer,
+  html:not([data-agy-theme="off"]) .surface-composer:focus-within {
+    animation: none !important;
+  }
+}
