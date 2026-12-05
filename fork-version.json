@@ -1,0 +1,9 @@
+{
+  "version": "3.0.0-proxy.1",
+  "tag": "v3.0.0-proxy.1",
+  "title": "上游 v3.0.0 · 双窗口额度环与应用内代理",
+  "upstream_tag": "v3.0.0",
+  "upstream_commit": "9e11d918212880b6020dcfd52da84085caf6e20e",
+  "sha256": "85582541e1505087586ec71af26bb6f99c71cf749b814c9a645515ee9fa8a9b8",
+  "channel": "stable"
+}
