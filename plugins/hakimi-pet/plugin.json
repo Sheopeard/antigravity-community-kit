@@ -1,6 +1,6 @@
 {
   "name": "hakimi-pet",
-  "version": "3.3.0",
+  "version": "3.3.1",
   "description": "Hakimi Four-State 3D desktop pet plugin for Antigravity (optional standalone plugin, auto-mounted inside Electron main process)",
   "autoMount": true,
   "main": "plugin-host.js"

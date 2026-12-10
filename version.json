@@ -1,6 +1,6 @@
 {
-  "version": "3.3.0",
-  "tag": "v3.3.0",
-  "title": "v3.3.0: Adaptive Shell & Sidebar Overhaul, 6-Theme Cursor FX, Nebula Day/Night Panorama & Pulse History Calendar",
+  "version": "3.3.1",
+  "tag": "v3.3.1",
+  "title": "v3.3.1: Fix Background Zombie Process on Exit When Tray / Run-in-Background Is Disabled",
   "channel": "stable"
 }

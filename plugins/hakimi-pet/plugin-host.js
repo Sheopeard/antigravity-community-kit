@@ -24,6 +24,10 @@ let pulseRefreshTimer = null;
 let ipcRegistered = false;
 let isShuttingDown = false;
 let quitHookBound = false;
+let hostWindowGuardBound = false;
+let hostCloseCheckTimer = null;
+let hostQuitFallbackTimer = null;
+const watchedHostWindows = new WeakSet();
 let startPromise = null;
 let registerAuxWindowHook = null;
 let focusOrCreateHostWindowHook = null;
@@ -306,6 +310,113 @@ function registerPetIpcHandlers() {
   } catch (_) {}
 }
 
+function getPetWindow() {
+  return coordinator && typeof coordinator.getPetWindow === 'function'
+    ? coordinator.getPetWindow()
+    : null;
+}
+
+function isHostRunInBackgroundEnabled() {
+  try {
+    if (app && typeof app.getPath === 'function') {
+      const storagePath = path.join(app.getPath('userData'), 'app_storage.json');
+      if (fs.existsSync(storagePath)) {
+        const parsed = JSON.parse(fs.readFileSync(storagePath, 'utf8'));
+        if (parsed && Object.prototype.hasOwnProperty.call(parsed, 'runInBackground')) {
+          const val = parsed.runInBackground;
+          if (val === true || val === 'true') return true;
+          if (val === false || val === 'false') return false;
+        }
+      }
+    }
+  } catch (_) {}
+  return process.platform === 'darwin';
+}
+
+function listOpenNonPetWindows() {
+  const petWin = getPetWindow();
+  const unique = new Set();
+  try {
+    if (BrowserWindow && typeof BrowserWindow.getAllWindows === 'function') {
+      for (const w of BrowserWindow.getAllWindows()) unique.add(w);
+    }
+  } catch (_) {}
+  try {
+    if (BaseWindow && typeof BaseWindow.getAllWindows === 'function') {
+      for (const w of BaseWindow.getAllWindows()) unique.add(w);
+    }
+  } catch (_) {}
+  const list = [];
+  for (const w of unique) {
+    if (!w || (typeof w.isDestroyed === 'function' && w.isDestroyed())) continue;
+    if (petWin && w === petWin) continue;
+    list.push(w);
+  }
+  return list;
+}
+
+function clearHostCloseTimers() {
+  if (hostCloseCheckTimer) {
+    clearTimeout(hostCloseCheckTimer);
+    hostCloseCheckTimer = null;
+  }
+  if (hostQuitFallbackTimer) {
+    clearTimeout(hostQuitFallbackTimer);
+    hostQuitFallbackTimer = null;
+  }
+}
+
+function scheduleCheckAfterHostWindowClosed() {
+  clearHostCloseTimers();
+  if (!isRunning()) return;
+  if (isHostRunInBackgroundEnabled()) return;
+
+  hostCloseCheckTimer = setTimeout(() => {
+    hostCloseCheckTimer = null;
+    if (!isRunning()) return;
+    if (isHostRunInBackgroundEnabled()) return;
+    if (listOpenNonPetWindows().length > 0) return;
+
+    void stop('all-host-windows-closed');
+    hostQuitFallbackTimer = setTimeout(() => {
+      hostQuitFallbackTimer = null;
+      if (isHostRunInBackgroundEnabled()) return;
+      if (listOpenNonPetWindows().length > 0) return;
+      try {
+        if (app && typeof app.quit === 'function') {
+          app.quit();
+        }
+      } catch (_) {}
+    }, 160);
+  }, 90);
+}
+
+function watchHostWindow(win) {
+  if (!win || typeof win !== 'object' || watchedHostWindows.has(win)) return;
+  const petWin = getPetWindow();
+  if (petWin && win === petWin) return;
+  if (typeof win.isDestroyed === 'function' && win.isDestroyed()) return;
+  watchedHostWindows.add(win);
+  clearHostCloseTimers();
+  if (typeof win.once === 'function') {
+    win.once('closed', () => {
+      scheduleCheckAfterHostWindowClosed();
+    });
+  }
+}
+
+function bindHostWindowCloseGuard() {
+  for (const w of listOpenNonPetWindows()) {
+    watchHostWindow(w);
+  }
+  if (hostWindowGuardBound || !app || typeof app.on !== 'function') return;
+  hostWindowGuardBound = true;
+  app.on('browser-window-created', (_event, win) => {
+    // Defer one tick so createPetBrowserWindow can assign petWin first.
+    setTimeout(() => watchHostWindow(win), 0);
+  });
+}
+
 function getBridgeInfo() {
   if (!hostBridge || !hostBridge.port || !hostBridge.token) return null;
   return { port: hostBridge.port, token: hostBridge.token };
@@ -377,10 +488,12 @@ async function start(options = {}) {
     });
     const info = await hostBridge.start();
     coordinator.ensurePetWindow();
+    bindHostWindowCloseGuard();
 
     if (!quitHookBound && app && typeof app.on === 'function') {
       quitHookBound = true;
       app.on('before-quit', () => {
+        clearHostCloseTimers();
         void stop('app-before-quit');
       });
     }
@@ -402,9 +515,18 @@ async function start(options = {}) {
 async function stop(reason = 'plugin-stop') {
   if (isShuttingDown) return;
   isShuttingDown = true;
+  clearHostCloseTimers();
   if (pulseRefreshTimer) {
     clearInterval(pulseRefreshTimer);
     pulseRefreshTimer = null;
+  }
+  // Dispose pet BrowserWindow synchronously BEFORE closing HTTP bridge so Electron
+  // immediately sees zero open windows and fires window-all-closed without waiting on sockets.
+  if (coordinator) {
+    try {
+      coordinator.dispose(reason);
+    } catch (_) {}
+    coordinator = null;
   }
   if (hostBridge) {
     try {
@@ -412,17 +534,12 @@ async function stop(reason = 'plugin-stop') {
     } catch (_) {}
     hostBridge = null;
   }
-  if (coordinator) {
-    try {
-      coordinator.dispose(reason);
-    } catch (_) {}
-    coordinator = null;
-  }
 }
 
 module.exports = {
   start,
   stop,
   getBridgeInfo,
+  getPetWindow,
   isRunning,
 };

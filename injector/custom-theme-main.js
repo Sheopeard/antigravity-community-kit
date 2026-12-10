@@ -13,7 +13,7 @@
 //    to renderers on dom-ready, on bounded startup backoff if Sidecar starts
 //    slightly later, and on port.txt change (zero continuous polling).
 
-const { app, ipcMain, Menu, shell, clipboard } = require('electron');
+const { app, BaseWindow, BrowserWindow, ipcMain, Menu, shell, clipboard } = require('electron');
 const { execFile } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -42,6 +42,8 @@ let knownTelemetryPort = null;
 let knownPetBridge = null;
 let embeddedPetHost = null;
 let embeddedPetStarting = null;
+let petAutoStopTimer = null;
+let petQuitFallbackTimer = null;
 let portWatch = null;
 let petBridgeWatch = null;
 let watchDebounce = null;
@@ -353,10 +355,104 @@ function ensurePortWatcher() {
     }
 }
 
+function isRunInBackgroundEnabled() {
+    try {
+        let storagePath = '';
+        try {
+            const paths = require('./paths');
+            if (paths && typeof paths.getAppStoragePath === 'function') {
+                storagePath = paths.getAppStoragePath();
+            }
+        } catch (_) {}
+        if (!storagePath && app && typeof app.getPath === 'function') {
+            storagePath = path.join(app.getPath('userData'), 'app_storage.json');
+        }
+        if (storagePath && fs.existsSync(storagePath)) {
+            const parsed = JSON.parse(fs.readFileSync(storagePath, 'utf8'));
+            if (parsed && Object.prototype.hasOwnProperty.call(parsed, 'runInBackground')) {
+                const val = parsed.runInBackground;
+                if (val === true || val === 'true') return true;
+                if (val === false || val === 'false') return false;
+            }
+        }
+    } catch (_) {}
+    // Matches Antigravity SettingsService DEFAULTS: true on macOS, false on Windows/Linux.
+    return process.platform === 'darwin';
+}
+
+function getRemainingNonPetWindows(petWin) {
+    const unique = new Set();
+    try {
+        if (BrowserWindow && typeof BrowserWindow.getAllWindows === 'function') {
+            for (const w of BrowserWindow.getAllWindows()) unique.add(w);
+        }
+    } catch (_) {}
+    try {
+        if (BaseWindow && typeof BaseWindow.getAllWindows === 'function') {
+            for (const w of BaseWindow.getAllWindows()) unique.add(w);
+        }
+    } catch (_) {}
+    const remaining = [];
+    for (const w of unique) {
+        if (!w || (typeof w.isDestroyed === 'function' && w.isDestroyed())) continue;
+        if (petWin && w === petWin) continue;
+        remaining.push(w);
+    }
+    return remaining;
+}
+
+function cancelPendingPetAutoStop() {
+    if (petAutoStopTimer) {
+        clearTimeout(petAutoStopTimer);
+        petAutoStopTimer = null;
+    }
+    if (petQuitFallbackTimer) {
+        clearTimeout(petQuitFallbackTimer);
+        petQuitFallbackTimer = null;
+    }
+}
+
+function schedulePetCleanupIfHostClosed() {
+    cancelPendingPetAutoStop();
+    if (activeContents.size > 0) return;
+    if (isRunInBackgroundEnabled()) return;
+    if (!embeddedPetHost || typeof embeddedPetHost.stop !== 'function') return;
+
+    // Wait briefly so reloads / window handoffs are never interrupted.
+    petAutoStopTimer = setTimeout(() => {
+        petAutoStopTimer = null;
+        if (activeContents.size > 0) return;
+        if (isRunInBackgroundEnabled()) return;
+
+        const petWin = (embeddedPetHost && typeof embeddedPetHost.getPetWindow === 'function')
+            ? embeddedPetHost.getPetWindow()
+            : null;
+        if (getRemainingNonPetWindows(petWin).length > 0) return;
+
+        knownPetBridge = null;
+        const hostToStop = embeddedPetHost;
+        void Promise.resolve(hostToStop.stop('host-windows-closed')).catch(() => {});
+
+        // Fallback in case Electron suppresses 'window-all-closed' after destroy() of a hidden window.
+        petQuitFallbackTimer = setTimeout(() => {
+            petQuitFallbackTimer = null;
+            if (activeContents.size > 0) return;
+            if (isRunInBackgroundEnabled()) return;
+            if (getRemainingNonPetWindows(null).length > 0) return;
+            try {
+                if (app && typeof app.quit === 'function') {
+                    app.quit();
+                }
+            } catch (_) {}
+        }, 160);
+    }, 80);
+}
+
 exports.attach = function attach(wc) {
     if (!wc || typeof wc !== 'object' || attached.has(wc)) return;
     attached.add(wc);
     activeContents.add(wc);
+    cancelPendingPetAutoStop();
     ensureIpc();
     ensurePortWatcher();
     ensurePetBridgeWatcher();
@@ -369,8 +465,9 @@ exports.attach = function attach(wc) {
             if (petBridgeDebounce) { clearTimeout(petBridgeDebounce); petBridgeDebounce = null; }
             if (portWatch) { try { portWatch.close(); } catch (_) {} portWatch = null; }
             if (petBridgeWatch) { try { petBridgeWatch.close(); } catch (_) {} petBridgeWatch = null; }
-            // Keep embedded desktop pet alive when host window closes to tray/background;
-            // plugin-host tears it down cleanly on app 'before-quit'.
+            // Tear down embedded pet window when "Run in background" is OFF (Windows default)
+            // so Electron triggers window-all-closed -> app.quit() cleanly without zombie processes.
+            schedulePetCleanupIfHostClosed();
         }
     });
 

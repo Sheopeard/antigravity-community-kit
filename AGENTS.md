@@ -1,7 +1,7 @@
 # AGENTS.md · Antigravity Community Kit 代码地图（给本地 Agent）
 
 > 用途：新开对话的 Agent 先读这一份，就知道改哪儿、别乱读什么。
-> 对应版本：v3.3.0。安装 SOP 看 `AGENT_INSTALL.md`，架构/踩坑原理看 `docs/ARCHITECTURE_AND_PITFALLS.md`，用户说明看 `README.md`。本文件只做代码地图，不重复那三份。
+> 对应版本：v3.3.1。安装 SOP 看 `AGENT_INSTALL.md`，架构/踩坑原理看 `docs/ARCHITECTURE_AND_PITFALLS.md`，用户说明看 `README.md`。本文件只做代码地图，不重复那三份。
 > 铁律：**不要整读 `theme/dist/renderer.js`（2.6MB / 8923 行，含 base64 内嵌图）**。按下面行号区间 + grep 锚点定位，只读目标段。
 
 ---

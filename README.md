@@ -1,10 +1,10 @@
-# Antigravity 社区主题与效率增强包（v3.3.0 正式版）
+# Antigravity 社区主题与效率增强包（v3.3.1 正式版）
 
 > **一句话总结**：面向 Windows 版 Google Antigravity 桌面端的免费社区美化与效率增强一体包——在不破坏官方安装包的前提下，提供 **6 套亮暗双模主题（谷歌本系 / 星云紫 / 浮世绘·神奈川 / 包豪斯 / 赛博朋克·边缘行者 / Claude 暖纸陶土）** 与各主题专属光标互动光影、**全主题自适应新版窗口画框与重塑侧栏**、**内置可选的四态 3D 骨骼桌宠（零 WebP 帧图，仅 ~5.5 MB）**、**Codex 风格多段注释胶囊**、**512K 上下文圆环 + Gemini Pulse 历史日历看板**、**分类模型选择器**、**本地文件右键直达** 与 **全量简体中文界面**，支持一键安装与一键无损还原官方原版。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows-0078D4.svg)](#方式二windows-双击一键运行)
-[![Release](https://img.shields.io/badge/Release-v3.3.0-1a73e8.svg)](https://github.com/yuhaojie217/antigravity-community-kit/releases)
+[![Release](https://img.shields.io/badge/Release-v3.3.1-1a73e8.svg)](https://github.com/yuhaojie217/antigravity-community-kit/releases)
 
 > 💬 **社区交流与反馈 QQ 群**：**`1137980225`**（欢迎进群聊日常用法、提交主题反馈与脑洞建议！）
 
@@ -17,7 +17,7 @@
 把本压缩包解压到任意英文路径后，直接在 **Antigravity / Codex / Claude Code** 等助手里发送下面这句话即可：
 
 ```text
-请阅读我解压目录里的 AGENT_INSTALL.md，按里面的步骤帮我自动检查环境、安装 Antigravity Community Kit v3.3.0（默认带上 3D 桌宠；如果我不需要桌宠再跳过），并完成自检验证。
+请阅读我解压目录里的 AGENT_INSTALL.md，按里面的步骤帮我自动检查环境、安装 Antigravity Community Kit v3.3.1（默认带上 3D 桌宠；如果我不需要桌宠再跳过），并完成自检验证。
 ```
 
 > Agent 会自动读取根目录的 [AGENT_INSTALL.md](AGENT_INSTALL.md)，处理好主题注入、插件启用、桌宠开关与 `app.asar` 重注提示。
@@ -37,6 +37,10 @@
 3. 重新打开 Antigravity 即可看到全部效果（装完如需单独开关桌宠，随时双击 `toggle_pet.bat`）。
 
 ---
+
+## v3.3.1 热修内容
+
+- **修复关闭窗口退不出后台的死锁 Bug**：修复 Windows 默认未开启 Antigravity「在后台运行（托盘）」时，内置 3D 桌宠隐藏窗口拦截进程退出的问题；已开启托盘后台常驻或多窗口场景不受影响。
 
 ## v3.3.0 核心更新内容
 
@@ -98,12 +102,13 @@ python uninstall.py
 ## 目录结构
 
 ```text
-antigravity-community-kit-v3.3.0/
+antigravity-community-kit-v3.3.1/
 ├── README.md                  # 本说明文档
 ├── AGENT_INSTALL.md           # 写给 AI Agent 的一键自动配置指南
 ├── AGENTS.md                  # 给本地 Agent 的代码地图（改哪儿、别乱读什么）
 ├── version.json               # 版本信息（供更新检查）
 ├── LICENSE                    # MIT 开源许可证
+├── RELEASE-NOTES-3.3.1.md     # v3.3.1 更新日志
 ├── RELEASE-NOTES-3.3.0.md     # v3.3.0 更新日志
 ├── RELEASE-NOTES-3.2.0.md     # v3.2.0 更新日志
 ├── RELEASE-NOTES-3.1.1.md     # v3.1.1 更新日志
