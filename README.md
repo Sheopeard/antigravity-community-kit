@@ -101,7 +101,13 @@ python uninstall.py
 antigravity-community-kit-v3.3.0/
 ├── README.md                  # 本说明文档
 ├── AGENT_INSTALL.md           # 写给 AI Agent 的一键自动配置指南
+├── AGENTS.md                  # 给本地 Agent 的代码地图（改哪儿、别乱读什么）
+├── version.json               # 版本信息（供更新检查）
+├── LICENSE                    # MIT 开源许可证
 ├── RELEASE-NOTES-3.3.0.md     # v3.3.0 更新日志
+├── RELEASE-NOTES-3.2.0.md     # v3.2.0 更新日志
+├── RELEASE-NOTES-3.1.1.md     # v3.1.1 更新日志
+├── RELEASE-NOTES-3.0.md       # v3.0.0 更新日志
 ├── install_windows.bat        # Windows 双击一键完整安装
 ├── install_theme_only.bat     # Windows 双击仅安装主题（不含桌宠）
 ├── toggle_pet.bat             # Windows 双击桌宠开关与独立演示台菜单
@@ -109,6 +115,8 @@ antigravity-community-kit-v3.3.0/
 ├── install.py                 # 主安装 / 更新脚本（支持 --no-pet / --repatch）
 ├── toggle_pet.py              # 桌宠状态检查与启用/停用脚本
 ├── uninstall.py               # 无损还原官方 app.asar 与插件清理脚本
+├── rollback_kit.py            # 一键回滚到官方原始状态（默认预览，--yes 执行）
+├── docs/                      # 架构与踩坑文档（ARCHITECTURE_AND_PITFALLS.md）与展示图
 ├── injector/                  # app.asar 锚点注入器与启动防丢快捷方式脚本
 ├── theme/                     # 预编译主题 CSS/JS、汉化词典与服饰资源
 └── plugins/
