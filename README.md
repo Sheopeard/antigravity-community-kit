@@ -1,10 +1,10 @@
-# Antigravity 社区主题与效率增强包（v3.2.0 正式版）
+# Antigravity 社区主题与效率增强包（v3.3.0 正式版）
 
-> **一句话总结**：面向 Windows 版 Google Antigravity 桌面端的免费社区美化与效率增强一体包（整包仅 **~9.9 MB**）——在不破坏官方安装包的前提下，提供 **5 套亮暗双模主题（4 套重绘 + 新增《赛博朋克：边缘行者》）**、**内置可选的四态 3D 骨骼桌宠（零 WebP 帧图，仅 ~5 MB）**、**Codex 风格多段注释胶囊**、**图片预览关闭按钮防误触修复**、**512K 上下文圆环 + Gemini Pulse 配额看板**、**分类模型选择器**、**本地文件右键直达** 与 **全量简体中文界面**，支持一键安装与一键无损还原官方原版。
+> **一句话总结**：面向 Windows 版 Google Antigravity 桌面端的免费社区美化与效率增强一体包——在不破坏官方安装包的前提下，提供 **6 套亮暗双模主题（谷歌本系 / 星云紫 / 浮世绘·神奈川 / 包豪斯 / 赛博朋克·边缘行者 / Claude 暖纸陶土）** 与各主题专属光标互动光影、**全主题自适应新版窗口画框与重塑侧栏**、**内置可选的四态 3D 骨骼桌宠（零 WebP 帧图，仅 ~5.5 MB）**、**Codex 风格多段注释胶囊**、**512K 上下文圆环 + Gemini Pulse 历史日历看板**、**分类模型选择器**、**本地文件右键直达** 与 **全量简体中文界面**，支持一键安装与一键无损还原官方原版。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows-0078D4.svg)](#方式二windows-双击一键运行)
-[![Release](https://img.shields.io/badge/Release-v3.2.0-1a73e8.svg)](https://github.com/yuhaojie217/antigravity-community-kit/releases)
+[![Release](https://img.shields.io/badge/Release-v3.3.0-1a73e8.svg)](https://github.com/yuhaojie217/antigravity-community-kit/releases)
 
 > 💬 **社区交流与反馈 QQ 群**：**`1137980225`**（欢迎进群聊日常用法、提交主题反馈与脑洞建议！）
 
@@ -17,7 +17,7 @@
 把本压缩包解压到任意英文路径后，直接在 **Antigravity / Codex / Claude Code** 等助手里发送下面这句话即可：
 
 ```text
-请阅读我解压目录里的 AGENT_INSTALL.md，按里面的步骤帮我自动检查环境、安装 Antigravity Community Kit v3.2.0（默认带上 3D 桌宠；如果我不需要桌宠再跳过），并完成自检验证。
+请阅读我解压目录里的 AGENT_INSTALL.md，按里面的步骤帮我自动检查环境、安装 Antigravity Community Kit v3.3.0（默认带上 3D 桌宠；如果我不需要桌宠再跳过），并完成自检验证。
 ```
 
 > Agent 会自动读取根目录的 [AGENT_INSTALL.md](AGENT_INSTALL.md)，处理好主题注入、插件启用、桌宠开关与 `app.asar` 重注提示。
@@ -29,7 +29,7 @@
 
 | 脚本文件名 | 作用 | 说明 |
 | --- | --- | --- |
-| `install_windows.bat` | **一键完整安装** | 安装 5 套主题 + 效率插件 + 四态 3D 桌宠，并自动注入 `app.asar` |
+| `install_windows.bat` | **一键完整安装** | 安装 6 套主题 + 效率插件 + 四态 3D 桌宠，并自动注入 `app.asar` |
 | `install_theme_only.bat` | **仅安装主题（不装桌宠）** | 等同于 `python install.py --no-pet` |
 | `toggle_pet.bat` | **桌宠一键开关 / 演示** | 安装后随时启用/停用 3D 桌宠、查状态，或打开独立测试台 |
 | `uninstall_windows.bat` | **一键无损卸载还原** | 校验 SHA-256 还原官方原始 `app.asar`，并清理插件与配置 |
@@ -37,6 +37,14 @@
 3. 重新打开 Antigravity 即可看到全部效果（装完如需单独开关桌宠，随时双击 `toggle_pet.bat`）。
 
 ---
+
+## v3.3.0 核心更新内容
+
+- **窗口外壳全主题适配 + 左侧栏重塑**：消除 Antigravity 2.37+ 顶栏与四周边框冷灰断层，6 套主题亮暗双模全画框联动；重塑左侧栏分隔线与「轻浮卡片 + 慢呼吸短胶囊」选中态（补齐 Claude 选中样式）；全站按钮与对话区融入克制阻尼浮点微交互。
+- **6 主题专属光标互动光影**：Claude 暖尘苏醒、赛博朋克全息光幕+双环光圈、谷歌棱镜色散、星云紫星轨连星、神奈川克制水墨涟漪、包豪斯三原色磁针微格，并修复切主题后光影丢失。
+- **星云紫昼夜同构高清重绘 & 包豪斯 1923 纯矢量**：星云紫换装原生 `1536 × 1024` 昼夜双版星象馆全景，恢复亮色 `multiply`/暗色 `lighten` 彻底不遮文字；包豪斯重绘为纯矢量构成版式。
+- **Pulse「历史」日历热力图**：原 `7日` 页升级为 `历史`，新增 `每天 / 每周 / 累计总量` 三视图 Token 消耗日历卡片。
+- **多段注释胶囊串位修复**：修复光标非末尾或引文含引号/长段时正文偏移进批注区的 Bug。
 
 ## v3.2.0 核心更新内容
 
@@ -69,7 +77,7 @@
 # 预览安装步骤（不改任何文件）
 python install.py --dry-run
 
-# 完整安装（5 套主题 + 3D 桌宠 + 插件）
+# 完整安装（6 套主题 + 3D 桌宠 + 插件）
 python install.py
 
 # 仅安装主题，跳过 3D 桌宠
@@ -90,10 +98,10 @@ python uninstall.py
 ## 目录结构
 
 ```text
-antigravity-community-kit-v3.2.0/
+antigravity-community-kit-v3.3.0/
 ├── README.md                  # 本说明文档
 ├── AGENT_INSTALL.md           # 写给 AI Agent 的一键自动配置指南
-├── RELEASE-NOTES-3.0.md       # v3.2.0 更新日志
+├── RELEASE-NOTES-3.3.0.md     # v3.3.0 更新日志
 ├── install_windows.bat        # Windows 双击一键完整安装
 ├── install_theme_only.bat     # Windows 双击仅安装主题（不含桌宠）
 ├── toggle_pet.bat             # Windows 双击桌宠开关与独立演示台菜单

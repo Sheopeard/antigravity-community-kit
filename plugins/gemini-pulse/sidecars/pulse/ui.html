@@ -1526,6 +1526,294 @@
     .halo[data-level="danger"] .halo-rem {
       color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent);
     }
+    /* =====================================================================
+       TOKEN CALENDAR HEATMAP CARD (Daily / Weekly / Cumulative)
+       ===================================================================== */
+    .cal-panel {
+      --cal-r: 5px;
+      --cal-0: color-mix(in srgb, var(--ink) 7%, var(--surface-subtle));
+      --cal-1: color-mix(in srgb, var(--accent) 24%, var(--surface));
+      --cal-2: color-mix(in srgb, var(--accent) 48%, var(--surface));
+      --cal-3: color-mix(in srgb, var(--accent) 76%, var(--surface));
+      --cal-4: color-mix(in srgb, var(--accent) 94%, var(--ink) 18%);
+    }
+    html[data-agy-dark="1"] .cal-panel,
+    html[data-surface="dark"] .cal-panel,
+    html[data-surface="edgerunners"] .cal-panel {
+      --cal-0: color-mix(in srgb, var(--ink) 8%, var(--surface-subtle));
+      --cal-1: color-mix(in srgb, var(--accent) 26%, var(--surface-subtle));
+      --cal-2: color-mix(in srgb, var(--accent) 48%, var(--surface-subtle));
+      --cal-3: color-mix(in srgb, var(--accent) 74%, var(--surface-subtle));
+      --cal-4: var(--accent);
+    }
+    html[data-surface="bauhaus"] .cal-panel { --cal-r: 1.5px; }
+    html[data-surface="edgerunners"] .cal-panel { --cal-r: 2px; }
+    html[data-surface="kanagawa"] .cal-panel { --cal-r: 4px; }
+
+    .cal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 11px;
+    }
+    .cal-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .cal-tab {
+      position: relative;
+      border: none;
+      background: transparent;
+      padding: 2px 1px 5px;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      cursor: pointer;
+      transition: color 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .cal-tab:hover {
+      color: var(--ink-secondary);
+      transform: translateY(-0.5px);
+    }
+    .cal-tab:active {
+      transform: translateY(0.5px) scale(0.97);
+    }
+    .cal-tab.active {
+      color: var(--ink);
+      font-weight: 700;
+    }
+    .cal-tab::after {
+      content: "";
+      position: absolute;
+      left: 15%;
+      right: 15%;
+      bottom: 0;
+      height: 2px;
+      border-radius: 999px;
+      background: var(--accent);
+      opacity: 0;
+      transform: scaleX(0.45);
+      transition: opacity 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .cal-tab.active::after {
+      opacity: 0.92;
+      transform: scaleX(1);
+    }
+
+    .cal-stage {
+      min-height: 152px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .cal-daily-wrap {
+      display: grid;
+      grid-template-columns: 16px minmax(0, 1fr);
+      gap: 6px;
+      align-items: stretch;
+    }
+    .cal-dow-axis {
+      display: grid;
+      grid-template-rows: repeat(7, 1fr);
+      gap: 4px;
+      font-size: 9.5px;
+      color: var(--ink-muted);
+      line-height: 1;
+      text-align: center;
+      user-select: none;
+    }
+    .cal-dow-axis span {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .cal-grid {
+      display: grid;
+      grid-auto-flow: column;
+      grid-template-rows: repeat(7, 1fr);
+      grid-template-columns: repeat(14, minmax(0, 1fr));
+      gap: 4px;
+    }
+    .cal-cell {
+      aspect-ratio: 1;
+      border-radius: var(--cal-r);
+      background: var(--cal-0);
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      transition: transform 170ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease, filter 160ms ease;
+    }
+    .cal-cell.lv-1 { background: var(--cal-1); }
+    .cal-cell.lv-2 { background: var(--cal-2); }
+    .cal-cell.lv-3 { background: var(--cal-3); }
+    .cal-cell.lv-4 { background: var(--cal-4); }
+    .cal-cell.future {
+      opacity: 0;
+      pointer-events: none;
+      cursor: default;
+    }
+    .cal-cell.today {
+      outline: 1.5px solid color-mix(in srgb, var(--accent) 72%, var(--ink));
+      outline-offset: 1px;
+    }
+    .cal-cell:hover,
+    .cal-cell.pinned {
+      transform: scale(1.18);
+      z-index: 2;
+      box-shadow: 0 2px 7px color-mix(in srgb, var(--accent) 32%, transparent);
+    }
+    html[data-surface="edgerunners"] .cal-cell.lv-4 {
+      box-shadow: 0 0 6px color-mix(in srgb, var(--accent) 55%, transparent);
+    }
+
+    .cal-foot-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 10px;
+      color: var(--ink-muted);
+      user-select: none;
+    }
+    .cal-months {
+      display: grid;
+      grid-template-columns: repeat(14, minmax(0, 1fr));
+      gap: 4px;
+      width: 100%;
+      padding-left: 22px;
+      min-width: 0;
+    }
+    .cal-months span {
+      white-space: nowrap;
+      overflow: visible;
+    }
+    .cal-legend {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      align-self: flex-end;
+      gap: 3.5px;
+      flex: none;
+    }
+    .cal-legend i {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: calc(var(--cal-r) * 0.55);
+      background: var(--cal-0);
+    }
+    .cal-legend i.lv-1 { background: var(--cal-1); }
+    .cal-legend i.lv-2 { background: var(--cal-2); }
+    .cal-legend i.lv-3 { background: var(--cal-3); }
+    .cal-legend i.lv-4 { background: var(--cal-4); }
+
+    .cal-readout {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 9px;
+      border-radius: var(--pulse-r-ctl, 8px);
+      background: var(--surface-subtle);
+      font-size: 11px;
+      color: var(--ink-secondary);
+      line-height: 1.35;
+      min-height: 29px;
+    }
+    .cal-readout b {
+      color: var(--ink);
+      font-weight: 700;
+    }
+    .cal-readout-sub {
+      color: var(--ink-muted);
+      font-size: 10.5px;
+      white-space: nowrap;
+    }
+
+    /* Weekly Bars View */
+    .cal-weeks-grid {
+      display: grid;
+      grid-template-columns: repeat(14, minmax(0, 1fr));
+      gap: 5px;
+      align-items: end;
+      height: 112px;
+      padding: 8px 2px 2px;
+    }
+    .cal-wk-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      height: 100%;
+      gap: 4px;
+      cursor: pointer;
+    }
+    .cal-wk-bar {
+      width: 100%;
+      min-height: 5px;
+      border-radius: var(--cal-r);
+      background: var(--cal-0);
+      transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), filter 160ms ease, box-shadow 180ms ease;
+    }
+    .cal-wk-bar.lv-1 { background: var(--cal-1); }
+    .cal-wk-bar.lv-2 { background: var(--cal-2); }
+    .cal-wk-bar.lv-3 { background: var(--cal-3); }
+    .cal-wk-bar.lv-4 { background: var(--cal-4); }
+    .cal-wk-col:hover .cal-wk-bar,
+    .cal-wk-col.pinned .cal-wk-bar {
+      transform: translateY(-2px) scaleX(1.08);
+      box-shadow: 0 3px 9px color-mix(in srgb, var(--accent) 28%, transparent);
+    }
+    .cal-wk-lbl {
+      font-size: 9px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      line-height: 1;
+    }
+
+    /* Cumulative Growth View */
+    .cal-cum-hero {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 2px 2px 0;
+    }
+    .cal-cum-big {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+    .cal-cum-span {
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+    .cal-cum-svg-wrap {
+      position: relative;
+      width: 100%;
+      height: 92px;
+      cursor: crosshair;
+    }
+    .cal-cum-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+    }
+    @keyframes calPulseRing {
+      0%, 100% { opacity: 0.35; r: 5.5; }
+      50% { opacity: 0.10; r: 9; }
+    }
+    .cal-cum-pulse {
+      animation: calPulseRing 3.6s ease-in-out infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .cal-cum-pulse { animation: none; }
+    }
   </style>
 </head>
 <body>
@@ -1540,7 +1828,7 @@
       <div class="seg-tabs" id="segTabs" data-tab="live" role="tablist">
         <span class="seg-slider"></span>
         <button type="button" class="seg-tab active" data-tab="live" role="tab">实时</button>
-        <button type="button" class="seg-tab" data-tab="trend" role="tab">7日</button>
+        <button type="button" class="seg-tab" data-tab="trend" role="tab">历史</button>
       </div>
       <button type="button" class="icon-btn" id="refreshBtn" title="刷新模型配额与会话数据">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
@@ -1642,8 +1930,28 @@
       </section>
     </div>
 
-    <!-- TAB 2: 7-DAY TREND -->
+    <!-- TAB 2: HISTORY & 7-DAY TREND -->
     <div id="tabTrend" class="hidden" style="display:flex;flex-direction:column;gap:11px;">
+      <section class="panel-block cal-panel" id="calendarPanel">
+        <div class="cal-head">
+          <div class="cal-tabs" id="calTabs" role="tablist" aria-label="Token 消耗日历视图">
+            <button type="button" class="cal-tab active" data-cal-view="daily" role="tab" aria-selected="true">每天</button>
+            <button type="button" class="cal-tab" data-cal-view="weekly" role="tab" aria-selected="false">每周</button>
+            <button type="button" class="cal-tab" data-cal-view="cumulative" role="tab" aria-selected="false">累计总量</button>
+          </div>
+          <span class="reset-chip" id="calMetaChip">近 14 周</span>
+        </div>
+        <div class="cal-stage" id="calStage"></div>
+      </section>
+
+      <section class="panel-block">
+        <div class="sec-head">
+          <h2 class="sec-title">模型消耗构成</h2>
+          <span class="reset-chip">近 7 日占比</span>
+        </div>
+        <div class="rank-list" id="modelRankList"></div>
+      </section>
+
       <section class="panel-block">
         <div class="sec-head">
           <h2 class="sec-title">近 7 日 Token 脉络</h2>
@@ -1668,14 +1976,6 @@
           </div>
         </div>
         <div class="ins-grid" id="trendInsights"></div>
-      </section>
-
-      <section class="panel-block">
-        <div class="sec-head">
-          <h2 class="sec-title">模型消耗构成</h2>
-          <span class="reset-chip">近 7 日占比</span>
-        </div>
-        <div class="rank-list" id="modelRankList"></div>
       </section>
     </div>
   </main>
@@ -1844,6 +2144,7 @@
 
     function fmtTok(n) {
       const v = Number(n || 0);
+      if (v >= 1000000000) return (v / 1000000000).toFixed(2).replace(/\.00$/, "") + "B";
       if (v >= 1000000) return (v / 1000000).toFixed(v >= 10000000 ? 1 : 2).replace(/\.00$/, "") + "M";
       if (v >= 1000) return (v / 1000).toFixed(v >= 100000 ? 0 : 1).replace(/\.0$/, "") + "K";
       return String(v);
@@ -2459,6 +2760,273 @@
         `).join("");
     }
 
+    const DOW_LABELS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+    let calViewMode = "daily";
+    let calPinnedKey = "";
+    let latestCalendar = null;
+
+    document.querySelectorAll("#calTabs .cal-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const next = btn.dataset.calView || "daily";
+        if (next === calViewMode) return;
+        calViewMode = next;
+        calPinnedKey = "";
+        document.querySelectorAll("#calTabs .cal-tab").forEach((b) => {
+          const on = b.dataset.calView === calViewMode;
+          b.classList.toggle("active", on);
+          b.setAttribute("aria-selected", String(on));
+        });
+        if (latestCalendar) renderCalendarSection(latestCalendar);
+      });
+    });
+
+    function fmtCalendarDayReadout(cell, streak) {
+      if (!cell) return `<span>暂无记录</span><span class="cal-readout-sub">等待会话统计</span>`;
+      const dowTxt = DOW_LABELS[cell.dow] || "";
+      const dateLbl = `${cell.month}月${cell.day}日 ${dowTxt}${cell.isToday ? " · 今日" : ""}`;
+      if (!cell.total) {
+        return `<span><b>${escapeHtml(dateLbl)}</b> · 当日无消耗</span><span class="cal-readout-sub">${streak ? `连续 ${streak} 天` : "点击锁定"}</span>`;
+      }
+      return `<span><b>${escapeHtml(dateLbl)}</b> · ${fmtTok(cell.total)}</span><span class="cal-readout-sub">输出 ${fmtTok(cell.output)} · 缓存 ${cell.cacheHitPct}%</span>`;
+    }
+
+    function fmtCalendarWeekReadout(wk) {
+      if (!wk) return `<span>暂无周统计</span><span class="cal-readout-sub">--</span>`;
+      const s = wk.start.slice(5).replace(/^0/, "").replace(/-0/, "/").replace("-", "/");
+      const e = wk.end.slice(5).replace(/^0/, "").replace(/-0/, "/").replace("-", "/");
+      if (!wk.total) {
+        return `<span><b>${escapeHtml(s)} – ${escapeHtml(e)}</b> · 当周无消耗</span><span class="cal-readout-sub">0/7 天活跃</span>`;
+      }
+      return `<span><b>${escapeHtml(s)} – ${escapeHtml(e)}</b> · ${fmtTok(wk.total)}</span><span class="cal-readout-sub">${wk.activeDays}/7 天 · 缓存 ${wk.cacheHitPct}%</span>`;
+    }
+
+    function renderCalendarSection(cal) {
+      if (!cal) return;
+      latestCalendar = cal;
+      const stage = document.getElementById("calStage");
+      const metaChip = document.getElementById("calMetaChip");
+      if (!stage) return;
+
+      const cells = Array.isArray(cal.cells) ? cal.cells : [];
+      const weeks = Array.isArray(cal.weeks) ? cal.weeks : [];
+      const cum = cal.cumulative || {};
+      const streak = Number(cum.currentStreak || 0);
+
+      if (calViewMode === "daily") {
+        const activeInRange = cells.filter((c) => !c.future && c.total > 0).length;
+        if (metaChip) metaChip.textContent = streak > 1 ? `连续 ${streak} 天` : `近 ${cal.weeksCount || 14} 周 · ${activeInRange} 天`;
+
+        // Build month labels aligned to the 14 week columns
+        let lastMonth = -1;
+        const monthSpans = weeks.map((w, idx) => {
+          const m = Number((w.start || "").split("-")[1] || 0);
+          if (m && m !== lastMonth && (idx === 0 || idx <= weeks.length - 1)) {
+            lastMonth = m;
+            return `<span>${m}月</span>`;
+          }
+          return `<span></span>`;
+        }).join("");
+
+        const todayCell = cells.find((c) => c.isToday) || [...cells].reverse().find((c) => !c.future);
+        const pinnedCell = calPinnedKey ? cells.find((c) => c.date === calPinnedKey) : null;
+        const defaultCell = pinnedCell || todayCell;
+
+        stage.innerHTML = `
+          <div class="cal-daily-wrap">
+            <div class="cal-dow-axis" aria-hidden="true">
+              <span>一</span><span></span><span></span><span>四</span><span></span><span></span><span>日</span>
+            </div>
+            <div class="cal-grid" id="calDailyGrid">
+              ${cells.map((c, idx) => `
+                <button type="button"
+                  class="cal-cell lv-${c.level}${c.isToday ? " today" : ""}${c.future ? " future" : ""}${calPinnedKey === c.date ? " pinned" : ""}"
+                  data-idx="${idx}"
+                  aria-label="${c.date} 消耗 ${fmtTok(c.total)}"
+                  ${c.future ? 'tabindex="-1"' : ""}></button>
+              `).join("")}
+            </div>
+          </div>
+          <div class="cal-foot-row">
+            <div class="cal-months">${monthSpans}</div>
+            <div class="cal-legend" aria-label="消耗深浅图例">
+              <span>少</span>
+              <i class="lv-0"></i><i class="lv-1"></i><i class="lv-2"></i><i class="lv-3"></i><i class="lv-4"></i>
+              <span>多</span>
+            </div>
+          </div>
+          <div class="cal-readout" id="calReadout">${fmtCalendarDayReadout(defaultCell, streak)}</div>
+        `;
+
+        const gridEl = document.getElementById("calDailyGrid");
+        const readoutEl = document.getElementById("calReadout");
+        if (gridEl && readoutEl) {
+          gridEl.addEventListener("mouseover", (e) => {
+            const btn = e.target.closest(".cal-cell:not(.future)");
+            if (!btn) return;
+            const c = cells[Number(btn.dataset.idx)];
+            if (c) readoutEl.innerHTML = fmtCalendarDayReadout(c, streak);
+          });
+          gridEl.addEventListener("mouseleave", () => {
+            const target = (calPinnedKey && cells.find((c) => c.date === calPinnedKey)) || todayCell;
+            readoutEl.innerHTML = fmtCalendarDayReadout(target, streak);
+          });
+          gridEl.addEventListener("click", (e) => {
+            const btn = e.target.closest(".cal-cell:not(.future)");
+            if (!btn) return;
+            const c = cells[Number(btn.dataset.idx)];
+            if (!c) return;
+            calPinnedKey = calPinnedKey === c.date ? "" : c.date;
+            gridEl.querySelectorAll(".cal-cell.pinned").forEach((n) => n.classList.remove("pinned"));
+            if (calPinnedKey === c.date) btn.classList.add("pinned");
+            readoutEl.innerHTML = fmtCalendarDayReadout(calPinnedKey ? c : todayCell, streak);
+          });
+        }
+        return;
+      }
+
+      if (calViewMode === "weekly") {
+        const activeWeeks = weeks.filter((w) => w.total > 0);
+        const maxWk = Math.max(1, ...weeks.map((w) => w.total));
+        const avgWk = activeWeeks.length ? Math.round(activeWeeks.reduce((s, w) => s + w.total, 0) / activeWeeks.length) : 0;
+        const peakWk = weeks.reduce((b, w) => (w.total > (b?.total || 0) ? w : b), null);
+        const latestWk = weeks[weeks.length - 1] || null;
+        if (metaChip) metaChip.textContent = `近 ${weeks.length} 周 · 均 ${fmtTok(avgWk)}`;
+
+        stage.innerHTML = `
+          <div class="cal-weeks-grid" id="calWeeksGrid">
+            ${weeks.map((w, idx) => {
+              const hPct = w.total > 0 ? Math.max(10, Math.round((w.total / maxWk) * 100)) : 5;
+              const showLbl = idx % 3 === 0 || idx === weeks.length - 1;
+              return `
+                <div class="cal-wk-col${calPinnedKey === w.start ? " pinned" : ""}" data-idx="${idx}">
+                  <div class="cal-wk-bar lv-${w.level}" style="height:${hPct}%"></div>
+                  <span class="cal-wk-lbl">${showLbl ? escapeHtml(w.label) : "&nbsp;"}</span>
+                </div>
+              `;
+            }).join("")}
+          </div>
+          <div class="cal-readout" id="calReadout">${fmtCalendarWeekReadout((calPinnedKey && weeks.find((w) => w.start === calPinnedKey)) || latestWk)}</div>
+          <div class="ins-grid" style="margin-top:2px;grid-template-columns:repeat(3,minmax(0,1fr));">
+            <div class="ins"><span class="ins-l">活跃周均</span><span class="ins-v">${fmtTok(avgWk)}</span><span class="ins-s">${activeWeeks.length}/${weeks.length} 周活跃</span></div>
+            <div class="ins"><span class="ins-l">峰值周</span><span class="ins-v">${peakWk && peakWk.total > 0 ? fmtTok(peakWk.total) : "--"}</span><span class="ins-s">${peakWk && peakWk.total > 0 ? escapeHtml(peakWk.label) + " 起" : "暂无"}</span></div>
+            <div class="ins"><span class="ins-l">14周总计</span><span class="ins-v">${fmtTok(weeks.reduce((s, w) => s + w.total, 0))}</span><span class="ins-s">输出 ${fmtTok(weeks.reduce((s, w) => s + w.output, 0))}</span></div>
+          </div>
+        `;
+
+        const wkGrid = document.getElementById("calWeeksGrid");
+        const readoutEl = document.getElementById("calReadout");
+        if (wkGrid && readoutEl) {
+          wkGrid.addEventListener("mouseover", (e) => {
+            const col = e.target.closest(".cal-wk-col");
+            if (!col) return;
+            const w = weeks[Number(col.dataset.idx)];
+            if (w) readoutEl.innerHTML = fmtCalendarWeekReadout(w);
+          });
+          wkGrid.addEventListener("mouseleave", () => {
+            const target = (calPinnedKey && weeks.find((w) => w.start === calPinnedKey)) || latestWk;
+            readoutEl.innerHTML = fmtCalendarWeekReadout(target);
+          });
+          wkGrid.addEventListener("click", (e) => {
+            const col = e.target.closest(".cal-wk-col");
+            if (!col) return;
+            const w = weeks[Number(col.dataset.idx)];
+            if (!w) return;
+            calPinnedKey = calPinnedKey === w.start ? "" : w.start;
+            wkGrid.querySelectorAll(".cal-wk-col.pinned").forEach((n) => n.classList.remove("pinned"));
+            if (calPinnedKey === w.start) col.classList.add("pinned");
+            readoutEl.innerHTML = fmtCalendarWeekReadout(calPinnedKey ? w : latestWk);
+          });
+        }
+        return;
+      }
+
+      // Cumulative Growth View
+      const series = Array.isArray(cum.series) ? cum.series : [];
+      const firstLbl = cum.firstDate ? cum.firstDate.replace(/-/g, "/") : "--";
+      if (metaChip) metaChip.textContent = `${cum.activeDays || 0} 天累计`;
+
+      const W = 360;
+      const H = 86;
+      const padX = 6;
+      const padTop = 10;
+      const padBot = 8;
+      const maxCum = Math.max(1, Number(cum.totalTokens || 0));
+      const pts = series.map((pt, idx) => {
+        const x = series.length <= 1 ? W - padX : padX + (idx / (series.length - 1)) * (W - padX * 2);
+        const y = padTop + (1 - pt.cum / maxCum) * (H - padTop - padBot);
+        return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), ...pt };
+      });
+      const lineD = pts.length ? pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`).join(" ") : "";
+      const areaD = pts.length ? `${lineD} L${pts[pts.length - 1].x},${H - padBot} L${pts[0].x},${H - padBot} Z` : "";
+      const lastPt = pts[pts.length - 1] || null;
+
+      stage.innerHTML = `
+        <div class="cal-cum-hero">
+          <span class="cal-cum-big">${fmtTok(cum.totalTokens || 0)}</span>
+          <span class="cal-cum-span">${escapeHtml(firstLbl)} 至今 · ${cum.totalDaysSpan || 0} 天</span>
+        </div>
+        <div class="cal-cum-svg-wrap" id="calCumWrap">
+          <svg class="cal-cum-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="calCumGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.34"/>
+                <stop offset="100%" stop-color="var(--accent)" stop-opacity="0.02"/>
+              </linearGradient>
+            </defs>
+            ${areaD ? `<path d="${areaD}" fill="url(#calCumGrad)"/>` : ""}
+            ${lineD ? `<path d="${lineD}" fill="none" stroke="var(--accent)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>` : ""}
+            <line id="calCumGuide" x1="0" y1="${padTop}" x2="0" y2="${H - padBot}" stroke="var(--accent)" stroke-width="1" stroke-dasharray="2 2" opacity="0"/>
+            ${lastPt ? `<circle class="cal-cum-pulse" cx="${lastPt.x}" cy="${lastPt.y}" r="6" fill="var(--accent)"/>` : ""}
+            <circle id="calCumDot" cx="${lastPt ? lastPt.x : 0}" cy="${lastPt ? lastPt.y : 0}" r="3.4" fill="var(--surface)" stroke="var(--accent)" stroke-width="2" opacity="${lastPt ? 1 : 0}"/>
+          </svg>
+        </div>
+        <div class="cal-readout" id="calReadout">
+          <span><b>全历史累计</b> · ${fmtTok(cum.totalTokens || 0)}</span>
+          <span class="cal-readout-sub">悬停曲线查看每日累计进度</span>
+        </div>
+        <div class="ins-grid" style="margin-top:2px;">
+          <div class="ins"><span class="ins-l">累计输出</span><span class="ins-v">${fmtTok(cum.totalOutput || 0)}</span><span class="ins-s">历史总生成</span></div>
+          <div class="ins"><span class="ins-l">历史峰值</span><span class="ins-v">${cum.peakDay ? fmtTok(cum.peakDay.total) : "--"}</span><span class="ins-s">${cum.peakDay ? escapeHtml(cum.peakDay.date.slice(5).replace("-", "/")) : "暂无"}</span></div>
+          <div class="ins"><span class="ins-l">连续活跃</span><span class="ins-v">${streak} 天</span><span class="ins-s">最长 ${cum.longestStreak || 0} 天</span></div>
+          <div class="ins"><span class="ins-l">缓存复用</span><span class="ins-v">${cum.cacheHitPct ?? 0}%</span><span class="ins-s">${cum.activeDays || 0} 天活跃</span></div>
+        </div>
+      `;
+
+      const wrapEl = document.getElementById("calCumWrap");
+      const guideEl = document.getElementById("calCumGuide");
+      const dotEl = document.getElementById("calCumDot");
+      const readoutEl = document.getElementById("calReadout");
+      if (wrapEl && pts.length && readoutEl) {
+        const showPoint = (pt) => {
+          if (guideEl) {
+            guideEl.setAttribute("x1", pt.x);
+            guideEl.setAttribute("x2", pt.x);
+            guideEl.setAttribute("opacity", "0.45");
+          }
+          if (dotEl) {
+            dotEl.setAttribute("cx", pt.x);
+            dotEl.setAttribute("cy", pt.y);
+            dotEl.setAttribute("opacity", "1");
+          }
+          readoutEl.innerHTML = `<span><b>${escapeHtml(pt.date)}</b> · 累计 ${fmtTok(pt.cum)}</span><span class="cal-readout-sub">当日 +${fmtTok(pt.daily)}</span>`;
+        };
+        wrapEl.addEventListener("mousemove", (e) => {
+          const rect = wrapEl.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+          const idx = Math.round(ratio * (pts.length - 1));
+          showPoint(pts[idx]);
+        });
+        wrapEl.addEventListener("mouseleave", () => {
+          if (guideEl) guideEl.setAttribute("opacity", "0");
+          if (dotEl && lastPt) {
+            dotEl.setAttribute("cx", lastPt.x);
+            dotEl.setAttribute("cy", lastPt.y);
+          }
+          readoutEl.innerHTML = `<span><b>全历史累计</b> · ${fmtTok(cum.totalTokens || 0)}</span><span class="cal-readout-sub">悬停曲线查看每日累计进度</span>`;
+        });
+      }
+    }
+
     function syncConversationSelect(data) {
       const targetVal = selectionMode === "pinned" && isValidConvId(pinnedConvId) ? pinnedConvId : "auto";
       let autoLabel = "自动跟随活跃对话";
@@ -2520,6 +3088,7 @@
       renderContextAndSteps(data);
       renderQuotaSection(data.quota, data.metrics);
       renderTrend7d(data.trend7d);
+      renderCalendarSection(data.calendar);
     }
 
     function disconnectStream() {

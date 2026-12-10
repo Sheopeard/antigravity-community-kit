@@ -237,7 +237,9 @@ export function buildTelemetrySignature(payload, compact = false) {
       : [
           payload?.trend7d?.totals?.tokens || 0,
           payload?.trend7d?.totals?.output || 0,
-          payload?.trend7d?.totals?.cacheHitPct || 0
+          payload?.trend7d?.totals?.cacheHitPct || 0,
+          payload?.calendar?.cumulative?.totalTokens || 0,
+          payload?.calendar?.endDate || ""
         ],
     convListSig
   ]);

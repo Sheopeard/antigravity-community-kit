@@ -792,15 +792,276 @@ export function parseConversationTranscript(logPath, modelCaps = {}, capMode = "
 // ---------------- 7-Day Multi-Session Trend Aggregator ----------------
 
 let sevenDayCache = { ts: 0, brainDir: "", days: [], models: [], totals: { tokens: 0, output: 0, cacheHitPct: 0 } };
+let calendarCache = { ts: 0, brainDir: "", data: null };
 const perFileDayMemo = new Map();
 
 export function resetTelemetryCaches() {
   transcriptMemo.clear();
   perFileDayMemo.clear();
   sevenDayCache = { ts: 0, brainDir: "", days: [], models: [], totals: { tokens: 0, output: 0, cacheHitPct: 0 } };
+  calendarCache = { ts: 0, brainDir: "", data: null };
   staticOverheadCache = { ts: 0, key: "", rulesTokens: 1200, skillsTokens: 2400, mcpTokens: 2800 };
   quotaCache = { ts: 0, lastTryTs: 0, pools: [], modelCaps: {}, account: "", error: null };
   staticMetaCache = { ts: 0, lastTryTs: 0, modelCaps: {}, account: "" };
+}
+
+function toLocalDateKey(dt) {
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+}
+
+function readTranscriptDayRecords(lp, st, now) {
+  let fileRecords = perFileDayMemo.get(lp);
+  const isHot = Math.abs(now - st.mtimeMs) < 2500;
+  if (isHot || !fileRecords || fileRecords.mtimeMs !== st.mtimeMs || fileRecords.ctimeMs !== st.ctimeMs || fileRecords.size !== st.size) {
+    const recs = [];
+    try {
+      const txt = readFileSync(lp, "utf8");
+      for (const line of txt.split(/\r?\n/)) {
+        if (!line.includes("PLANNER_RESPONSE")) continue;
+        const ev = JSON.parse(line);
+        if (ev.type !== "PLANNER_RESPONSE") continue;
+        const ms = parseIsoMs(ev.created_at) || st.mtimeMs;
+        const dk = toLocalDateKey(new Date(ms));
+        recs.push({
+          dk,
+          model: String(ev.model || "unknown"),
+          inTok: Number(ev.input_tokens || 0),
+          cacheTok: Number(ev.cache_read_tokens || 0),
+          outTok: Number(ev.output_tokens || 0)
+        });
+      }
+    } catch {}
+    fileRecords = { mtimeMs: st.mtimeMs, ctimeMs: st.ctimeMs, size: st.size, recs };
+    perFileDayMemo.set(lp, fileRecords);
+  }
+  return fileRecords.recs;
+}
+
+function computeQuantileThresholds(nonZeroValues) {
+  if (!nonZeroValues.length) return [1, 2, 3];
+  const sorted = [...nonZeroValues].sort((a, b) => a - b);
+  const pick = (q) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor((sorted.length - 1) * q)))];
+  return [pick(0.25), pick(0.55), pick(0.82)];
+}
+
+function scoreHeatLevel(val, thresholds) {
+  if (!val || val <= 0) return 0;
+  if (val <= thresholds[0]) return 1;
+  if (val <= thresholds[1]) return 2;
+  if (val <= thresholds[2]) return 3;
+  return 4;
+}
+
+export function buildCalendarHistory(weeksCount = 14) {
+  const { brainDir } = getTelemetryPaths();
+  const now = Date.now();
+  if (calendarCache.brainDir === brainDir && calendarCache.data && now - calendarCache.ts < 30000) {
+    return calendarCache.data;
+  }
+
+  const allDayMap = new Map();
+  if (existsSync(brainDir)) {
+    try {
+      for (const ent of readdirSync(brainDir, { withFileTypes: true })) {
+        if (!ent.isDirectory()) continue;
+        const lp = join(brainDir, ent.name, ".system_generated", "logs", "transcript.jsonl");
+        if (!existsSync(lp)) continue;
+        let st;
+        try { st = statSync(lp); } catch { continue; }
+        const recs = readTranscriptDayRecords(lp, st, now);
+        for (const r of recs) {
+          let b = allDayMap.get(r.dk);
+          if (!b) {
+            b = { date: r.dk, input: 0, cache: 0, output: 0, total: 0 };
+            allDayMap.set(r.dk, b);
+          }
+          const tot = r.inTok + r.cacheTok + r.outTok;
+          b.input += r.inTok;
+          b.cache += r.cacheTok;
+          b.output += r.outTok;
+          b.total += tot;
+        }
+      }
+    } catch {}
+  }
+
+  const today = new Date(now);
+  const todayMid = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const todayKey = toLocalDateKey(todayMid);
+  // Monday = 0 .. Sunday = 6
+  const todayDow = (todayMid.getDay() + 6) % 7;
+  const currentWeekMon = new Date(todayMid.getTime() - todayDow * 86400000);
+  const startMon = new Date(currentWeekMon.getTime() - (weeksCount - 1) * 7 * 86400000);
+
+  const nonZeroTotals = [];
+  for (const b of allDayMap.values()) {
+    if (b.total > 0) nonZeroTotals.push(b.total);
+  }
+  const dayThresholds = computeQuantileThresholds(nonZeroTotals);
+
+  const cells = [];
+  const weeks = [];
+  for (let w = 0; w < weeksCount; w++) {
+    const wStartDt = new Date(startMon.getTime() + w * 7 * 86400000);
+    const wEndDt = new Date(wStartDt.getTime() + 6 * 86400000);
+    let wTotal = 0;
+    let wOutput = 0;
+    let wInput = 0;
+    let wCache = 0;
+    let wActive = 0;
+
+    for (let d = 0; d < 7; d++) {
+      const dt = new Date(wStartDt.getTime() + d * 86400000);
+      const dk = toLocalDateKey(dt);
+      const isFuture = dt.getTime() > todayMid.getTime();
+      const b = (!isFuture && allDayMap.get(dk)) || { input: 0, cache: 0, output: 0, total: 0 };
+      const prompt = b.input + b.cache;
+      const cacheHitPct = prompt > 0 ? Number(((b.cache / prompt) * 100).toFixed(1)) : 0;
+      if (!isFuture && b.total > 0) wActive += 1;
+      wTotal += b.total;
+      wOutput += b.output;
+      wInput += b.input;
+      wCache += b.cache;
+
+      cells.push({
+        date: dk,
+        month: dt.getMonth() + 1,
+        day: dt.getDate(),
+        dow: d,
+        weekIdx: w,
+        total: b.total,
+        input: b.input,
+        cache: b.cache,
+        output: b.output,
+        cacheHitPct,
+        level: isFuture ? 0 : scoreHeatLevel(b.total, dayThresholds),
+        isToday: dk === todayKey,
+        future: isFuture
+      });
+    }
+
+    const wPrompt = wInput + wCache;
+    weeks.push({
+      start: toLocalDateKey(wStartDt),
+      end: toLocalDateKey(wEndDt.getTime() > todayMid.getTime() ? todayMid : wEndDt),
+      label: `${wStartDt.getMonth() + 1}/${wStartDt.getDate()}`,
+      total: wTotal,
+      output: wOutput,
+      cacheHitPct: wPrompt > 0 ? Number(((wCache / wPrompt) * 100).toFixed(1)) : 0,
+      activeDays: wActive,
+      level: 0
+    });
+  }
+
+  const weekThresholds = computeQuantileThresholds(weeks.filter((x) => x.total > 0).map((x) => x.total));
+  for (const w of weeks) {
+    w.level = scoreHeatLevel(w.total, weekThresholds);
+  }
+
+  // All-time cumulative stats & growth series
+  const activeDates = [...allDayMap.values()]
+    .filter((x) => x.total > 0)
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  let totalTokens = 0;
+  let totalOutput = 0;
+  let totalInput = 0;
+  let totalCache = 0;
+  let peakDay = null;
+  for (const d of activeDates) {
+    totalTokens += d.total;
+    totalOutput += d.output;
+    totalInput += d.input;
+    totalCache += d.cache;
+    if (!peakDay || d.total > peakDay.total) {
+      peakDay = { date: d.date, total: d.total };
+    }
+  }
+
+  // Compute longest streak & current streak across all active dates
+  let longestStreak = 0;
+  let runStreak = 0;
+  let prevMs = null;
+  for (const d of activeDates) {
+    const [yy, mm, dd] = d.date.split("-").map(Number);
+    const ms = new Date(yy, mm - 1, dd).getTime();
+    if (prevMs !== null && Math.round((ms - prevMs) / 86400000) === 1) {
+      runStreak += 1;
+    } else {
+      runStreak = 1;
+    }
+    if (runStreak > longestStreak) longestStreak = runStreak;
+    prevMs = ms;
+  }
+
+  let currentStreak = 0;
+  let cursorMs = todayMid.getTime();
+  // Allow streak to continue if user hasn't sent a message today yet but was active yesterday
+  if (!allDayMap.get(todayKey)?.total) {
+    cursorMs -= 86400000;
+  }
+  while (true) {
+    const ck = toLocalDateKey(new Date(cursorMs));
+    if (allDayMap.get(ck)?.total > 0) {
+      currentStreak += 1;
+      cursorMs -= 86400000;
+    } else {
+      break;
+    }
+  }
+
+  // Build daily cumulative curve from first active date to today
+  const series = [];
+  let firstDate = activeDates.length ? activeDates[0].date : todayKey;
+  let totalDaysSpan = 1;
+  if (activeDates.length) {
+    const [fy, fm, fd] = firstDate.split("-").map(Number);
+    const firstMs = new Date(fy, fm - 1, fd).getTime();
+    const span = Math.max(1, Math.round((todayMid.getTime() - firstMs) / 86400000) + 1);
+    totalDaysSpan = span;
+    let running = 0;
+    const rawSeries = [];
+    for (let i = 0; i < span; i++) {
+      const dt = new Date(firstMs + i * 86400000);
+      const dk = toLocalDateKey(dt);
+      const daily = allDayMap.get(dk)?.total || 0;
+      running += daily;
+      rawSeries.push({ date: dk, label: `${dt.getMonth() + 1}/${dt.getDate()}`, daily, cum: running });
+    }
+    // Downsample cleanly if history exceeds 90 days while keeping start/end points exact
+    if (rawSeries.length <= 90) {
+      series.push(...rawSeries);
+    } else {
+      const step = (rawSeries.length - 1) / 89;
+      for (let i = 0; i < 90; i++) {
+        series.push(rawSeries[Math.round(i * step)]);
+      }
+    }
+  }
+
+  const allPrompt = totalInput + totalCache;
+  const data = {
+    weeksCount,
+    startDate: toLocalDateKey(startMon),
+    endDate: todayKey,
+    cells,
+    weeks,
+    cumulative: {
+      totalTokens,
+      totalOutput,
+      totalCache,
+      cacheHitPct: allPrompt > 0 ? Number(((totalCache / allPrompt) * 100).toFixed(1)) : 0,
+      activeDays: activeDates.length,
+      totalDaysSpan,
+      currentStreak,
+      longestStreak,
+      peakDay,
+      firstDate,
+      series
+    }
+  };
+  calendarCache = { ts: now, brainDir, data };
+  return data;
 }
 
 export function buildSevenDayTrend() {
@@ -992,6 +1253,7 @@ export async function buildFullTelemetryPayload({ convId = "auto", forceQuota = 
   }
 
   const trend7d = buildSevenDayTrend();
+  const calendar = buildCalendarHistory(14);
 
   return {
     requestedConv: parsedConv.convId,
@@ -1016,6 +1278,7 @@ export async function buildFullTelemetryPayload({ convId = "auto", forceQuota = 
       fetchedAt: quota.ts ? new Date(quota.ts).toISOString() : null
     },
     metrics: fullMetrics,
-    trend7d
+    trend7d,
+    calendar
   };
 }
