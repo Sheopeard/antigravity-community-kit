@@ -1,4 +1,4 @@
-# AGENT_INSTALL.md · AI Agent 一键配置 SOP（v3.0.0）
+# AGENT_INSTALL.md · AI Agent 一键配置 SOP（v3.2.0）
 
 > 本文件专为 **Antigravity / Codex / Claude Code** 等 AI Agent 编写。当用户让你帮忙安装、配置、排查或开关本包时，请严格按以下步骤执行。
 

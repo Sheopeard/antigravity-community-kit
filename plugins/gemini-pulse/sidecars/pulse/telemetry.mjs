@@ -44,8 +44,59 @@ export function normalizeConvParam(raw) {
 
 const DEFAULT_SETTINGS = {
   capMode: "compact",  // "compact" (512K Antigravity auto-compaction ceiling) | "physical" (1M real model window)
-  themeHint: "auto"    // "auto" | "google" | "claude" | "dark"
+  themeHint: "auto",   // "auto" | "google" | "claude" | "dark"
+  quotaSamples: {}     // { [poolKey]: [{ t: ms, r: remainingPct, resetInSec }] }
 };
+
+const MAX_QUOTA_SAMPLES = 96;
+const QUOTA_SAMPLE_MIN_GAP_MS = 5 * 60 * 1000; // record immediately on pct drop, or every 5 min when steady
+
+function recordQuotaSamples(pools, now) {
+  if (!Array.isArray(pools) || !pools.length) return;
+  const curSettings = loadSettings();
+  const prevMap = curSettings.quotaSamples && typeof curSettings.quotaSamples === "object"
+    ? curSettings.quotaSamples
+    : {};
+  const nextMap = { ...prevMap };
+  let changed = false;
+
+  for (const pool of pools) {
+    if (!pool || !pool.key) continue;
+    const win = pool.windowWeekly && Number.isFinite(pool.windowWeekly.remainingPct)
+      ? pool.windowWeekly
+      : (pool.window5h && Number.isFinite(pool.window5h.remainingPct) ? pool.window5h : null);
+    if (!win) continue;
+
+    const r = Number(win.remainingPct);
+    const resetInSec = Number.isFinite(win.resetInSec) ? Number(win.resetInSec) : null;
+    const rawList = Array.isArray(prevMap[pool.key]) ? prevMap[pool.key] : [];
+    let list = rawList.filter((s) => s && Number.isFinite(Number(s.t)) && Number(s.t) > 0 && Number.isFinite(Number(s.r)));
+
+    if (list.length > 0) {
+      const last = list[list.length - 1];
+      const jumpedUp = r - Number(last.r) > 5;
+      const resetExpanded = resetInSec !== null && Number.isFinite(Number(last.resetInSec)) && (resetInSec - Number(last.resetInSec) > 3600);
+      if (jumpedUp || resetExpanded) {
+        list = [];
+        changed = true;
+      }
+    }
+
+    const last = list.length > 0 ? list[list.length - 1] : null;
+    if (!last || Math.abs(r - Number(last.r)) >= 0.5 || (now - Number(last.t)) >= QUOTA_SAMPLE_MIN_GAP_MS) {
+      list = [...list, { t: now, r, resetInSec }];
+      if (list.length > MAX_QUOTA_SAMPLES) list = list.slice(list.length - MAX_QUOTA_SAMPLES);
+      nextMap[pool.key] = list;
+      changed = true;
+    } else if (changed) {
+      nextMap[pool.key] = list;
+    }
+  }
+
+  if (changed) {
+    saveSettings({ quotaSamples: nextMap });
+  }
+}
 
 export function loadSettings() {
   const { settingsPath } = getTelemetryPaths();
@@ -74,6 +125,7 @@ export function saveSettings(patch) {
 let quotaCache = {
   ts: 0,
   lastTryTs: 0,
+  lastForceTryTs: 0,
   pools: [],
   modelCaps: {},
   account: "",
@@ -303,25 +355,46 @@ async function ensureStaticMeta(force = false) {
   return pendingStaticMeta;
 }
 
-export async function fetchQuotaSnapshot(force = false) {
+const QUOTA_POLL_TTL_MS = 10 * 1000;            // 10s local LS cache poll
+const QUOTA_AUTO_FORCE_TTL_MS = 45 * 1000;      // 45s periodic cloud forceRefresh
+const QUOTA_ACTIVITY_FORCE_GAP_MS = 15 * 1000;  // 15s min cooldown for activity-triggered forceRefresh
+
+let lastSeenActivityKey = "";
+
+export async function fetchQuotaSnapshot(force = false, opts = {}) {
   const now = Date.now();
+  const activityChanged = Boolean(opts && opts.activityChanged);
   if (pendingForcedQuota) return pendingForcedQuota;
   if (pendingQuota && !force) return pendingQuota;
-  if (!force && !quotaCache.error && quotaCache.ts && now - quotaCache.ts < 12000) return { ...quotaCache, stale: false };
-  if (!force && quotaCache.error && now - quotaCache.lastTryTs < 5000) return { ...quotaCache, stale: true };
+
+  const sinceForce = quotaCache.lastForceTryTs ? (now - quotaCache.lastForceTryTs) : Infinity;
+  const dueIdleForce = sinceForce >= QUOTA_AUTO_FORCE_TTL_MS;
+  const dueActivityForce = activityChanged && sinceForce >= QUOTA_ACTIVITY_FORCE_GAP_MS;
+
+  if (!force && !dueIdleForce && !dueActivityForce) {
+    if (!quotaCache.error && quotaCache.ts && now - quotaCache.ts < QUOTA_POLL_TTL_MS) {
+      return { ...quotaCache, stale: false };
+    }
+    if (quotaCache.error && now - quotaCache.lastTryTs < 5000) {
+      return { ...quotaCache, stale: true };
+    }
+  }
   if (force) {
     pendingForcedQuota = (pendingQuota || Promise.resolve()).then(() => loadQuota(true))
       .finally(() => { pendingForcedQuota = null; });
     return pendingForcedQuota;
   }
-  pendingQuota = loadQuota(false).finally(() => { pendingQuota = null; });
+  const useForce = dueIdleForce || dueActivityForce;
+  pendingQuota = loadQuota(useForce).finally(() => { pendingQuota = null; });
   return pendingQuota;
 }
 
 async function loadQuota(force) {
-  quotaCache.lastTryTs = Date.now();
-  // Daily 12s poll only calls lightweight RetrieveUserQuotaSummary (~1.9KB);
-  // GetUserStatus (~72KB) & GetAvailableModels (~330KB) are cached for 1 hour.
+  const tryTs = Date.now();
+  quotaCache.lastTryTs = tryTs;
+  if (force) quotaCache.lastForceTryTs = tryTs;
+  // Lightweight RetrieveUserQuotaSummary (~1.9KB); periodic/activity-triggered forceRefresh
+  // bypasses LS memory cache while GetUserStatus/GetAvailableModels remain cached for 1 hour.
   const [quota, meta] = await Promise.allSettled([
     callLsMethod("RetrieveUserQuotaSummary", { forceRefresh: force }, 5000),
     ensureStaticMeta(false)
@@ -335,6 +408,7 @@ async function loadQuota(force) {
   const pools = readQuotaGroups(summary, now);
   if (pools.length) {
     quotaCache = { ...quotaCache, pools, ts: now, error: null };
+    try { recordQuotaSamples(pools, now); } catch {}
     return { ...quotaCache, stale: false };
   }
   quotaCache.error = quota.status === "rejected" ? "宿主额度接口暂时不可用" : "宿主未返回五小时或每周额度";
@@ -879,8 +953,19 @@ export async function buildFullTelemetryPayload({ convId = "auto", forceQuota = 
   }
 
   const activeConversationId = target ? target.id : null;
+  if (activeConversationId && fullMetrics && Number(fullMetrics.steps) > 0) {
+    const nextActivityKey = `${activeConversationId}|${fullMetrics.steps}|${fullMetrics.cumulativeTokens || 0}`;
+    if (lastSeenActivityKey && nextActivityKey !== lastSeenActivityKey && !forceQuota) {
+      void fetchQuotaSnapshot(false, { activityChanged: true });
+    }
+    lastSeenActivityKey = nextActivityKey;
+  }
   const activeTitle = (target && target.title) || parsedMetrics?.titlePreview || "";
   const activePool = activeQuotaPool(quota.pools, [fullMetrics?.activeModelLabel, fullMetrics?.activeModel].filter(Boolean).join(" "));
+  const latestSettings = loadSettings();
+  const samplesByPool = latestSettings.quotaSamples && typeof latestSettings.quotaSamples === "object"
+    ? latestSettings.quotaSamples
+    : {};
 
   if (compact) {
     let metrics = null;
@@ -893,9 +978,10 @@ export async function buildFullTelemetryPayload({ convId = "auto", forceQuota = 
       conversationState,
       activeConversationId,
       activeTitle,
-      settings,
+      settings: latestSettings,
       quota: {
         activePool,
+        samplesByPool,
         account: quota.account,
         stale: quota.stale,
         error: quota.error,
@@ -919,10 +1005,11 @@ export async function buildFullTelemetryPayload({ convId = "auto", forceQuota = 
       mtimeMs: c.mtimeMs,
       size: c.size
     })),
-    settings,
+    settings: latestSettings,
     quota: {
       pools: quota.pools,
       activePool,
+      samplesByPool,
       account: quota.account,
       stale: quota.stale,
       error: quota.error,

@@ -799,6 +799,733 @@
         transition-duration: 0.01ms !important;
       }
     }
+
+    /* =====================================================================
+       PULSE REDESIGN v4 INTEGRATION: 5-THEME TOKENS + LIGHT/DARK + NEW UI
+       ===================================================================== */
+    :root {
+      --pulse-ease: cubic-bezier(.22, 1, .36, 1);
+      --pulse-r: 14px;
+      --pulse-r-ctl: 10px;
+      --pulse-r-tag: 999px;
+      --pulse-bw: 1px;
+      --pulse-shadow: 0 2px 10px rgba(0, 0, 0, .06);
+      --pulse-hover: rgba(128, 128, 128, .08);
+    }
+
+    html[data-surface="kanagawa"] {
+      --bg: #F7F4EA;
+      --surface: #FDFBF5;
+      --surface-subtle: #EFEADF;
+      --line: #DDD5C3;
+      --line-subtle: #E2DBCB;
+      --ink: #1F262E;
+      --ink-secondary: #56616E;
+      --ink-muted: #6E7781;
+      --seg-track: #E6E0D2;
+      --pulse-hover: rgba(29, 62, 94, .07);
+      --accent: #1D3E5E;
+      --pulse-accent-ink: #F7F4EA;
+      --pulse-gold: #C59E4E;
+      --pulse-seal: #C84B31;
+      --pulse-ring: #1D3E5E;
+      --seg-tools: #1D3E5E;
+      --seg-system: #4A7A9C;
+      --seg-thinking: #C59E4E;
+      --seg-messages: #C84B31;
+      --seg-rules: #8D8F8A;
+      --good: #1D3E5E;
+      --warn: #B07D22;
+      --danger: #C84B31;
+      --pulse-r: 11px;
+      --pulse-r-ctl: 6px;
+      --pulse-r-tag: 4px;
+      --pulse-bw: 1px;
+      --pulse-shadow: 0 4px 16px rgba(21, 46, 71, .10);
+      --pulse-sel-bg: #1D3E5E;
+      --pulse-sel-ink: #F7F4EA;
+      --pulse-tag-bg: transparent;
+      --pulse-tag-ink: #56616E;
+      --pulse-tag-line: #CFC6B2;
+      --pulse-font: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "Microsoft YaHei UI", serif;
+      --pulse-wave: #1D3E5E;
+      --pulse-band-h: 6px;
+      --pulse-band: radial-gradient(circle at 50% 100%, transparent 0 3px, var(--pulse-wave) 3.5px 4.5px, var(--surface) 5px 7px, var(--pulse-wave) 7.5px 8.5px, var(--surface) 9px) 0 0 / 16px 8px;
+      --pulse-ambient: radial-gradient(1200px 600px at 100% 0%, rgba(29, 62, 94, .06), transparent 60%),
+        radial-gradient(900px 500px at 0% 100%, rgba(200, 75, 49, .05), transparent 60%);
+    }
+
+    html[data-surface="kanagawa"][data-agy-dark="1"] {
+      --bg: #1A1D26;
+      --surface: #222633;
+      --surface-subtle: #20242F;
+      --line: #2E3342;
+      --line-subtle: #2C3140;
+      --ink: #E6E1CF;
+      --ink-secondary: #A9A796;
+      --ink-muted: #807F74;
+      --seg-track: #2A2F3D;
+      --pulse-hover: rgba(126, 156, 216, .10);
+      --accent: #7E9CD8;
+      --pulse-accent-ink: #14161E;
+      --pulse-seal: #E46876;
+      --pulse-ring: #7E9CD8;
+      --seg-tools: #7E9CD8;
+      --seg-system: #4E7FB5;
+      --seg-thinking: #D2B165;
+      --seg-messages: #E46876;
+      --seg-rules: #7C7F78;
+      --good: #7E9CD8;
+      --warn: #D2B165;
+      --danger: #E46876;
+      --pulse-shadow: 0 6px 18px rgba(0, 0, 0, .36);
+      --pulse-sel-bg: #7E9CD8;
+      --pulse-sel-ink: #14161E;
+      --pulse-tag-ink: #A9A796;
+      --pulse-tag-line: #3A4052;
+      --pulse-wave: #7E9CD8;
+      --pulse-ambient: radial-gradient(1200px 600px at 100% 0%, rgba(126, 156, 216, .08), transparent 60%),
+        radial-gradient(900px 500px at 0% 100%, rgba(228, 104, 118, .06), transparent 60%);
+    }
+
+    html[data-surface="edgerunners"] {
+      --bg: #0B0B12;
+      --surface: #101019;
+      --surface-subtle: #16161F;
+      --line: rgba(255, 255, 255, .14);
+      --line-subtle: rgba(255, 255, 255, .07);
+      --ink: #EDEDF5;
+      --ink-secondary: #B9B9C9;
+      --ink-muted: #7C7C90;
+      --seg-track: #1B1B29;
+      --pulse-hover: rgba(0, 229, 255, .09);
+      --accent: #F2F400;
+      --pulse-accent-ink: #0A0A06;
+      --pulse-gold: #00E5FF;
+      --pulse-ring: #F2F400;
+      --seg-tools: #00E5FF;
+      --seg-system: #F2F400;
+      --seg-thinking: #FF2FB0;
+      --seg-messages: #7DF2D8;
+      --seg-rules: #6A6A80;
+      --good: #7DF2D8;
+      --warn: #F2F400;
+      --danger: #FF2FB0;
+      --pulse-r: 0px;
+      --pulse-r-ctl: 0px;
+      --pulse-r-tag: 0px;
+      --pulse-bw: 1px;
+      --pulse-shadow: 0 0 0 1px rgba(242, 244, 0, .10), 0 18px 44px -16px rgba(0, 0, 0, .95);
+      --pulse-sel-bg: #F2F400;
+      --pulse-sel-ink: #0A0A06;
+      --pulse-tag-bg: rgba(242, 244, 0, .10);
+      --pulse-tag-ink: #F2F400;
+      --pulse-tag-line: rgba(242, 244, 0, .45);
+      --pulse-font: "Cascadia Code", "Consolas", "Noto Sans SC", "Microsoft YaHei UI", monospace;
+      --pulse-band-h: 3px;
+      --pulse-band: linear-gradient(90deg, #00E5FF 0%, #F2F400 50%, #FF2FB0 100%);
+      --pulse-ambient: radial-gradient(60% 45% at 78% 12%, rgba(242, 244, 0, .07), transparent 70%),
+        radial-gradient(50% 40% at 6% 92%, rgba(0, 229, 255, .07), transparent 70%),
+        repeating-linear-gradient(0deg, rgba(255, 255, 255, .022) 0 1px, transparent 1px 3px);
+    }
+
+    html[data-surface="google"] {
+      --bg: #F8FAFD;
+      --surface: #FFFFFF;
+      --surface-subtle: #F1F4F9;
+      --line: #E3E8EF;
+      --line-subtle: #EEF1F5;
+      --ink: #1F1F1F;
+      --ink-secondary: #444746;
+      --ink-muted: #5F6368;
+      --seg-track: #E8EDF3;
+      --pulse-hover: rgba(26, 115, 232, .06);
+      --accent: #1A73E8;
+      --pulse-accent-ink: #FFFFFF;
+      --pulse-gold: #34A853;
+      --pulse-ring: #4285F4;
+      --seg-tools: #4285F4;
+      --seg-system: #34A853;
+      --seg-thinking: #FBBC04;
+      --seg-messages: #EA4335;
+      --seg-rules: #5F6368;
+      --good: #1E8E3E;
+      --warn: #B06000;
+      --danger: #D93025;
+      --pulse-r: 18px;
+      --pulse-r-ctl: 999px;
+      --pulse-r-tag: 999px;
+      --pulse-bw: 1px;
+      --pulse-shadow: 0 1px 2px rgba(60, 64, 67, .08), 0 6px 20px -8px rgba(60, 64, 67, .14);
+      --pulse-sel-bg: #D3E3FD;
+      --pulse-sel-ink: #0B57D0;
+      --pulse-tag-bg: #F1F4F9;
+      --pulse-tag-ink: #444746;
+      --pulse-tag-line: transparent;
+      --pulse-font: "Roboto", "Noto Sans SC", "Segoe UI", "Microsoft YaHei UI", sans-serif;
+      --pulse-ambient: radial-gradient(900px 500px at 10% -10%, rgba(66, 133, 244, .05), transparent 60%),
+        radial-gradient(800px 500px at 100% 0%, rgba(52, 168, 83, .04), transparent 60%);
+    }
+
+    html[data-surface="google"][data-agy-dark="1"] {
+      --bg: #131314;
+      --surface: #1E1F20;
+      --surface-subtle: #282A2C;
+      --line: #333639;
+      --line-subtle: #26282A;
+      --ink: #E3E3E3;
+      --ink-secondary: #C4C7C5;
+      --ink-muted: #8E918F;
+      --seg-track: #333639;
+      --pulse-hover: rgba(168, 199, 250, .08);
+      --accent: #A8C7FA;
+      --pulse-accent-ink: #062E6F;
+      --pulse-gold: #81C995;
+      --pulse-ring: #8AB4F8;
+      --seg-tools: #8AB4F8;
+      --seg-system: #81C995;
+      --seg-thinking: #FDD663;
+      --seg-messages: #F28B82;
+      --seg-rules: #8E918F;
+      --good: #81C995;
+      --warn: #FDD663;
+      --danger: #F28B82;
+      --pulse-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px -10px rgba(0, 0, 0, .5);
+      --pulse-sel-bg: #223352;
+      --pulse-sel-ink: #D3E3FD;
+      --pulse-tag-bg: #282A2C;
+      --pulse-tag-ink: #C4C7C5;
+      --pulse-ambient: radial-gradient(900px 500px at 10% -10%, rgba(138, 180, 248, .06), transparent 60%),
+        radial-gradient(800px 500px at 100% 0%, rgba(129, 201, 149, .04), transparent 60%);
+    }
+
+    html[data-surface="nebula"] {
+      --bg: #FBF8FF;
+      --surface: #FFFFFF;
+      --surface-subtle: #F3EEFF;
+      --line: #E6DEF8;
+      --line-subtle: #EFE9FB;
+      --ink: #2A2340;
+      --ink-secondary: #5E5678;
+      --ink-muted: #8A83A3;
+      --seg-track: #EDE6FB;
+      --pulse-hover: rgba(124, 92, 230, .08);
+      --accent: #7C5CE6;
+      --pulse-accent-ink: #FFFFFF;
+      --pulse-gold: #E0A458;
+      --pulse-ring: #7C5CE6;
+      --seg-tools: #7C5CE6;
+      --seg-system: #A58BFF;
+      --seg-thinking: #F0B86A;
+      --seg-messages: #F08BAE;
+      --seg-rules: #B9B1D6;
+      --good: #6FC3A0;
+      --warn: #E0A458;
+      --danger: #EE6C8C;
+      --pulse-r: 22px;
+      --pulse-r-ctl: 999px;
+      --pulse-r-tag: 999px;
+      --pulse-bw: 1px;
+      --pulse-shadow: 0 10px 30px -12px rgba(96, 70, 180, .24), 0 2px 6px rgba(96, 70, 180, .06);
+      --pulse-sel-bg: #E9E1FF;
+      --pulse-sel-ink: #5A3BC4;
+      --pulse-tag-bg: #F3EEFF;
+      --pulse-tag-ink: #6A52C9;
+      --pulse-tag-line: transparent;
+      --pulse-font: "Segoe UI Variable Text", "Segoe UI", "Noto Sans SC", "Microsoft YaHei UI", sans-serif;
+      --pulse-ear: #7C5CE6;
+      --pulse-ear-hi: #A58BFF;
+      --pulse-ear-in-top: #FFE3EE;
+      --pulse-ear-in-bot: #F6A6C5;
+      --pulse-ear-tuft: #FFFFFF;
+      --pulse-nose: #F08BAE;
+      --pulse-whisker: rgba(94, 86, 120, .38);
+      --pulse-ambient: radial-gradient(900px 520px at 15% -10%, rgba(124, 92, 230, .10), transparent 60%),
+        radial-gradient(700px 500px at 100% 10%, rgba(240, 139, 174, .10), transparent 60%);
+      --pulse-ico-cat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23000' d='M4.2 3.2c.5-.3 1.1-.1 1.4.3L8.4 8c1-.3 2-.5 3.6-.5s2.6.2 3.6.5l2.8-4.5c.3-.4.9-.6 1.4-.3.5.3.7.9.5 1.4L18.6 10c.9 1.2 1.4 2.6 1.4 4.2 0 3.9-3.6 6.8-8 6.8s-8-2.9-8-6.8c0-1.6.5-3 1.4-4.2L3.7 4.6c-.2-.5 0-1.1.5-1.4Z'/%3E%3C/svg%3E");
+      --pulse-ico-paw: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cellipse cx='12' cy='16' rx='4.6' ry='3.8' fill='%23000'/%3E%3Cellipse cx='5.6' cy='10.4' rx='2.1' ry='2.7' fill='%23000'/%3E%3Cellipse cx='9.6' cy='6.4' rx='2.1' ry='2.8' fill='%23000'/%3E%3Cellipse cx='14.4' cy='6.4' rx='2.1' ry='2.8' fill='%23000'/%3E%3Cellipse cx='18.4' cy='10.4' rx='2.1' ry='2.7' fill='%23000'/%3E%3C/svg%3E");
+    }
+
+    html[data-surface="nebula"][data-agy-dark="1"] {
+      --bg: #17142B;
+      --surface: #211D3A;
+      --surface-subtle: #2A2548;
+      --line: #353058;
+      --line-subtle: #2E294E;
+      --ink: #F4F0FF;
+      --ink-secondary: #BDB5DA;
+      --ink-muted: #8E86B0;
+      --seg-track: #2C2749;
+      --pulse-hover: rgba(165, 134, 255, .14);
+      --accent: #A586FF;
+      --pulse-accent-ink: #120E24;
+      --pulse-gold: #F0C27A;
+      --pulse-ring: #A586FF;
+      --seg-tools: #A586FF;
+      --seg-system: #7C68D6;
+      --seg-thinking: #F0C27A;
+      --seg-messages: #F08BAE;
+      --seg-rules: #6F6894;
+      --good: #7ED4B0;
+      --warn: #F0C27A;
+      --danger: #FF7C9C;
+      --pulse-shadow: 0 14px 36px -14px rgba(0, 0, 0, .7);
+      --pulse-sel-bg: #342D5C;
+      --pulse-sel-ink: #E9E1FF;
+      --pulse-tag-bg: #2A2548;
+      --pulse-tag-ink: #C9BEFF;
+      --pulse-ear: #A586FF;
+      --pulse-ear-hi: #CFC0FF;
+      --pulse-ear-in-top: #B86E9E;
+      --pulse-ear-in-bot: #653D64;
+      --pulse-ear-tuft: #E9E1FF;
+      --pulse-whisker: rgba(244, 240, 255, .36);
+      --pulse-ambient: radial-gradient(900px 520px at 15% -10%, rgba(165, 134, 255, .14), transparent 60%),
+        radial-gradient(700px 500px at 100% 10%, rgba(240, 139, 174, .08), transparent 60%);
+    }
+
+    html[data-surface="bauhaus"] {
+      --bg: #F6F4EE;
+      --surface: #FFFFFF;
+      --surface-subtle: #EBE7DD;
+      --line: #1E1E1E;
+      --line-subtle: #CFC9BC;
+      --ink: #1A1A1A;
+      --ink-secondary: #5A5750;
+      --ink-muted: #6B675F;
+      --seg-track: #FFFFFF;
+      --pulse-hover: rgba(26, 26, 26, .05);
+      --accent: #1E56A0;
+      --pulse-accent-ink: #FFFFFF;
+      --pulse-gold: #E8B931;
+      --pulse-ring: #D93829;
+      --seg-tools: #1E56A0;
+      --seg-system: #E8B931;
+      --seg-thinking: #D93829;
+      --seg-messages: #1A1A1A;
+      --seg-rules: #A8A297;
+      --good: #1E56A0;
+      --warn: #E8B931;
+      --danger: #D93829;
+      --pulse-r: 0px;
+      --pulse-r-ctl: 0px;
+      --pulse-r-tag: 0px;
+      --pulse-bw: 2px;
+      --pulse-shadow: 4px 4px 0 #1E1E1E;
+      --pulse-sel-bg: #1E1E1E;
+      --pulse-sel-ink: #FFFFFF;
+      --pulse-tag-bg: #F3E3A0;
+      --pulse-tag-ink: #1A1A1A;
+      --pulse-tag-line: #1E1E1E;
+      --pulse-font: "Franklin Gothic Book", "Noto Sans SC", "Microsoft YaHei UI", sans-serif;
+      --pulse-band-h: 5px;
+      --pulse-band: linear-gradient(90deg, #D93829 0 26%, #E8B931 26% 48%, #1E56A0 48% 100%);
+      --pulse-ambient: radial-gradient(circle, rgba(26, 26, 26, .09) 1px, transparent 1.2px) 0 0 / 22px 22px;
+    }
+
+    html[data-surface="bauhaus"][data-agy-dark="1"] {
+      --bg: #161615;
+      --surface: #1F1F1D;
+      --surface-subtle: #2A2926;
+      --line: #F4F1EA;
+      --line-subtle: #36342F;
+      --ink: #F4F1EA;
+      --ink-secondary: #B9B4A8;
+      --ink-muted: #8C877C;
+      --seg-track: #161615;
+      --pulse-hover: rgba(244, 241, 234, .06);
+      --accent: #5B8FD6;
+      --pulse-accent-ink: #FFFFFF;
+      --pulse-gold: #E8B931;
+      --pulse-ring: #E5533F;
+      --seg-tools: #5B8FD6;
+      --seg-system: #E8B931;
+      --seg-thinking: #E5533F;
+      --seg-messages: #F4F1EA;
+      --seg-rules: #6B675F;
+      --good: #5B8FD6;
+      --warn: #E8B931;
+      --danger: #E5533F;
+      --pulse-shadow: 4px 4px 0 #000000;
+      --pulse-sel-bg: #F4F1EA;
+      --pulse-sel-ink: #161615;
+      --pulse-tag-bg: #2E2816;
+      --pulse-tag-ink: #F4F1EA;
+      --pulse-tag-line: #F4F1EA;
+      --pulse-band: linear-gradient(90deg, #E5533F 0 26%, #E8B931 26% 48%, #5B8FD6 48% 100%);
+      --pulse-ambient: radial-gradient(circle, rgba(244, 241, 234, .08) 1px, transparent 1.2px) 0 0 / 22px 22px;
+    }
+
+    /* Ambient stage & theme-responsive panel styling */
+    body {
+      background-image: var(--pulse-ambient, none);
+      font-family: var(--pulse-font, inherit);
+    }
+    .panel-block {
+      position: relative;
+      border-radius: var(--pulse-r, 14px);
+      border-width: var(--pulse-bw, 1px);
+      box-shadow: var(--pulse-shadow, none);
+    }
+    html[data-surface="bauhaus"] .panel-block::before,
+    html[data-surface="kanagawa"] .panel-block::before {
+      content: "";
+      position: absolute;
+      left: 0; right: 0; top: 0;
+      height: var(--pulse-band-h, 0px);
+      background: var(--pulse-band, none);
+      pointer-events: none;
+      border-top-left-radius: inherit;
+      border-top-right-radius: inherit;
+    }
+    html[data-surface="bauhaus"] .panel-block { padding-top: 18px; }
+    html[data-surface="kanagawa"] .panel-block { overflow: hidden; }
+
+    /* Edgerunners Cyberpunk HUD Panel & Skewed Context/Quota Bars */
+    html[data-surface="edgerunners"] .panel-block {
+      border: 1px solid var(--line);
+      background:
+        repeating-linear-gradient(0deg, rgba(255, 255, 255, .018) 0 1px, transparent 1px 3px),
+        linear-gradient(180deg, rgba(0, 229, 255, .035), transparent 24%),
+        var(--surface);
+      clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+      padding-top: 17px;
+    }
+    html[data-surface="edgerunners"] .panel-block::before {
+      content: "";
+      position: absolute;
+      left: 0; right: 0; top: 0; height: 3px;
+      background: linear-gradient(90deg, #00E5FF, #F2F400 50%, #FF2FB0);
+      pointer-events: none;
+    }
+    html[data-surface="edgerunners"] .sec-title::before {
+      content: "";
+      display: inline-block;
+      width: 12px; height: 8px;
+      margin-right: 6px;
+      background: repeating-linear-gradient(115deg, var(--accent) 0 2px, transparent 2px 4px);
+    }
+    html[data-surface="edgerunners"] .ctx-primary-num {
+      color: var(--accent);
+      text-shadow: 0 0 14px rgba(242, 244, 0, .42);
+    }
+    html[data-surface="edgerunners"] .seg-bar-track {
+      height: 15px;
+      border-radius: 0;
+      transform: skewX(-24deg);
+      border: 1px solid rgba(255, 255, 255, .20);
+      margin-left: 5px;
+      margin-right: 5px;
+    }
+    html[data-surface="edgerunners"] .seg-piece { border-radius: 0; }
+    html[data-surface="edgerunners"] .vital-item {
+      border-left: 2px solid var(--accent);
+      border-radius: 0;
+      background: linear-gradient(90deg, rgba(242, 244, 0, .06), transparent 72%);
+    }
+    html[data-surface="edgerunners"] .pool-tag {
+      border-radius: 0;
+      background: rgba(242, 244, 0, .12);
+      color: var(--accent);
+      border: 1px solid rgba(242, 244, 0, .45);
+    }
+
+    /* Forecast, Pills, Interactive Quota Pools, Insights & Samples */
+    .pill {
+      display: inline-flex; align-items: center; gap: 4px; flex: none;
+      font-size: 10.5px; font-weight: 600; line-height: 1.5; padding: 0 8px;
+      border-radius: var(--pulse-r-tag); border: 1px solid var(--line);
+      color: var(--ink-secondary); background: var(--surface-subtle); white-space: nowrap;
+    }
+    .pill.good {
+      color: var(--good);
+      border-color: color-mix(in srgb, var(--good) 45%, transparent);
+      background: color-mix(in srgb, var(--good) 12%, transparent);
+    }
+    .pill.warn {
+      color: var(--warn);
+      border-color: color-mix(in srgb, var(--warn) 48%, transparent);
+      background: color-mix(in srgb, var(--warn) 12%, transparent);
+    }
+    .pill.bad {
+      color: var(--danger);
+      border-color: color-mix(in srgb, var(--danger) 50%, transparent);
+      background: color-mix(in srgb, var(--danger) 12%, transparent);
+    }
+
+    .forecast {
+      display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px;
+      margin-top: 10px; padding-top: 9px; border-top: 1px dashed var(--line-subtle);
+      font-size: 11.5px; color: var(--ink-secondary); line-height: 1.5;
+    }
+    .forecast .f-lbl {
+      font-size: 10.5px; font-weight: 600; color: var(--ink-muted); letter-spacing: .04em;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .forecast .f-lbl::before { content: "◷"; }
+    html[data-surface="edgerunners"] .forecast .f-lbl::before { content: "»"; color: var(--accent); }
+    html[data-surface="nebula"] .forecast .f-lbl { color: var(--accent); }
+    html[data-surface="nebula"] .forecast .f-lbl::before {
+      content: ""; width: 14px; height: 14px; flex: none; background: currentColor;
+      -webkit-mask: var(--pulse-ico-cat) center / contain no-repeat;
+      mask: var(--pulse-ico-cat) center / contain no-repeat;
+    }
+    .forecast .f-lead b { color: var(--ink); font-weight: 700; }
+    .forecast .f-lead.faint { color: var(--ink-muted); }
+
+    .pool-acc { display: grid; gap: 7px; }
+    .pool-card {
+      border: 1px solid var(--line-subtle);
+      border-radius: min(var(--pulse-r, 14px), 16px);
+      background: var(--surface-subtle);
+      padding: 9px 11px;
+      transition: border-color .16s var(--pulse-ease), background .16s var(--pulse-ease);
+    }
+    .pool-card.is-sel {
+      border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+      background: color-mix(in srgb, var(--accent) 4%, var(--surface));
+    }
+    .pool-tab {
+      display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+      padding: 2px 0; border: 0; background: transparent; color: var(--ink);
+      font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .pool-tab-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pool-tab-cur {
+      font-size: 10px; font-weight: 600; color: var(--accent);
+      border: 1px dashed color-mix(in srgb, var(--accent) 50%, transparent);
+      padding: 0 6px; border-radius: var(--pulse-r-tag);
+    }
+    .pool-tab-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); flex: none; }
+    .pool-tab-dot.warn { background: var(--warn); }
+    .pool-tab-dot.danger { background: var(--danger); }
+    .pool-tab-dot.muted { background: var(--seg-track); }
+    .pool-tab-chev { font-size: 11px; color: var(--ink-muted); transition: transform .2s var(--pulse-ease); }
+    .pool-card.is-sel .pool-tab-chev { transform: rotate(90deg); color: var(--accent); }
+
+    .pcell-rows { display: grid; gap: 7px; margin-top: 8px; }
+    .pcell-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+    .pcell-l { font-size: 11px; color: var(--ink-muted); }
+    .pcell-s { font-size: 10.5px; color: var(--ink-secondary); text-align: right; white-space: nowrap; }
+    .pcell { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .pcell-v { font-size: 13px; font-weight: 700; min-width: 38px; color: var(--lvl, var(--ink)); }
+    .pcell[data-level="good"] { --lvl: var(--good); }
+    .pcell[data-level="warn"] { --lvl: var(--warn); }
+    .pcell[data-level="danger"] { --lvl: var(--danger); }
+    .pcell[data-level="muted"] { --lvl: var(--ink-muted); }
+    .pcell-bar {
+      position: relative; flex: 1; height: 8px; border-radius: 999px;
+      background: var(--seg-track); overflow: hidden;
+    }
+    .pcell-bar i {
+      display: block; height: 100%; border-radius: inherit;
+      background: var(--lvl, var(--good)); transition: width .45s var(--pulse-ease);
+    }
+
+    /* Nebula fish-cracker capsule quota bar */
+    html[data-surface="nebula"] .pcell-bar { height: 11px; }
+    html[data-surface="nebula"] .pcell-bar::before {
+      content: ""; position: absolute; left: 6px; top: 50%; width: 12px; height: 5px;
+      margin-top: -2.5px; z-index: 2; background: #fff; opacity: .72;
+      clip-path: polygon(0 50%, 18% 0, 62% 0, 78% 50%, 62% 100%, 18% 100%);
+      pointer-events: none;
+    }
+    html[data-surface="nebula"] .pool-tag::before {
+      content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 4px;
+      background: currentColor; opacity: .82; vertical-align: -1px;
+      -webkit-mask: var(--pulse-ico-paw) center / contain no-repeat;
+      mask: var(--pulse-ico-paw) center / contain no-repeat;
+    }
+
+    /* Edgerunners skewed radar cells for quota */
+    .hud-bar {
+      flex: 1; display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px;
+      height: 10px; transform: skewX(-24deg); margin: 0 3px;
+    }
+    .hud-bar i { background: rgba(255, 255, 255, .10); transition: background-color .3s, box-shadow .3s; }
+    .hud-bar i.on { background: var(--lvl, var(--good)); box-shadow: 0 0 8px var(--lvl, var(--good)); }
+
+    .pool-insights {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+      margin-top: 9px; padding-top: 8px; border-top: 1px dashed var(--line-subtle);
+    }
+    .ins-grid {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px;
+      margin-top: 10px;
+    }
+    .ins {
+      display: block; padding: 7px 8px; border-radius: var(--pulse-r-ctl);
+      background: var(--surface-subtle); min-width: 0;
+    }
+    .pool-insights .ins { padding: 0; background: transparent; border-radius: 0; }
+    .ins-l { display: block; font-size: 10px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ins-v { display: block; font-size: 13px; font-weight: 700; color: var(--ink); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ins-s { display: block; font-size: 9.5px; color: var(--ink-muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    html[data-surface="edgerunners"] .ins-grid .ins {
+      border-left: 2px solid var(--pulse-gold); border-radius: 0;
+      background: linear-gradient(90deg, rgba(0, 229, 255, .07), transparent 76%);
+    }
+
+    .samples-wrap { margin-top: 8px; }
+    .samples-wrap summary {
+      font-size: 11px; color: var(--ink-muted); cursor: pointer; user-select: none;
+    }
+    .samples { list-style: none; margin-top: 7px; display: grid; gap: 5px; padding: 0; }
+    .samples li {
+      display: grid; grid-template-columns: minmax(0, 1fr) 74px 38px;
+      align-items: center; gap: 8px; font-size: 10.5px; color: var(--ink-secondary);
+    }
+    .smp-bar { height: 5px; border-radius: 999px; background: var(--seg-track); overflow: hidden; }
+    .smp-bar i { display: block; height: 100%; border-radius: inherit; background: var(--seg-tools); opacity: .85; }
+    .smp-t { text-align: right; color: var(--ink-muted); }
+    .samples b { text-align: right; color: var(--ink); }
+
+    /* =====================================================================
+       NEBULA LIVELY CAT HALO (Redesigned supple bezier ears + twitch motion)
+       ===================================================================== */
+    .nebula-halo-wrap {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin: 6px 0 10px;
+    }
+    html[data-surface="nebula"] .nebula-halo-wrap.active { display: flex; }
+    html[data-surface="nebula"] .ctx-standard-meter.hide-for-halo { display: none; }
+
+    .halo {
+      position: relative;
+      width: 176px; height: 176px;
+      flex: none;
+      overflow: visible;
+    }
+    .halo svg {
+      width: 100%; height: 100%;
+      overflow: visible;
+      display: block;
+    }
+    .halo .h-track {
+      fill: none; stroke: var(--seg-track); stroke-width: 11.5;
+    }
+    .halo .arc {
+      fill: none; stroke-width: 11.5; stroke-linecap: round;
+      transition: stroke-dasharray .55s var(--pulse-ease), stroke-dashoffset .55s var(--pulse-ease), opacity .2s, filter .2s;
+      cursor: pointer;
+    }
+    .halo .arc.seg-tools { stroke: var(--seg-tools); }
+    .halo .arc.seg-system { stroke: var(--seg-system); }
+    .halo .arc.seg-thinking { stroke: var(--seg-thinking); }
+    .halo .arc.seg-messages { stroke: var(--seg-messages); }
+    .halo .arc.seg-rules { stroke: var(--seg-rules); }
+    .halo.has-hover .arc:not(.is-active) { opacity: .34; }
+    .halo .arc.is-active { filter: brightness(1.14) drop-shadow(0 0 6px currentColor); }
+
+    /* Supple curved ears with inner gradient, fluffy tufts & alert ear-twitch */
+    .cat-ear {
+      transition: transform .42s cubic-bezier(.3, 1.65, .5, 1);
+    }
+    .cat-ear.l {
+      transform-origin: 48px 34px;
+    }
+    .cat-ear.r {
+      transform-origin: 112px 34px;
+      animation: catEarTwitch 6.4s ease-in-out infinite;
+    }
+    .halo:hover .cat-ear.l { transform: rotate(-6deg) translateY(-1px); }
+    .halo:hover .cat-ear.r { animation: none; transform: rotate(7deg) translateY(-1px); }
+
+    .cat-ear .ear-outer {
+      fill: var(--pulse-ear);
+      stroke: var(--pulse-ear-hi);
+      stroke-width: 1.2;
+      stroke-linejoin: round;
+      transition: fill .35s, stroke .35s;
+    }
+    .cat-ear .ear-in {
+      fill: url(#nebulaEarGrad);
+      opacity: .96;
+    }
+    .cat-ear .ear-tuft {
+      fill: none;
+      stroke: var(--pulse-ear-tuft);
+      stroke-width: 1.45;
+      stroke-linecap: round;
+      opacity: .85;
+    }
+    .halo[data-level="warn"] { --pulse-ear: var(--warn); --pulse-ear-hi: color-mix(in srgb, var(--warn) 70%, #fff); }
+    .halo[data-level="warn"] .cat-ear.l { transform: rotate(-28deg); }
+    .halo[data-level="danger"] { --pulse-ear: var(--danger); --pulse-ear-hi: color-mix(in srgb, var(--danger) 75%, #fff); }
+    .halo[data-level="danger"] .cat-ear.l { transform: rotate(-44deg); }
+    .halo[data-level="danger"] .cat-ear.r { animation: none; transform: rotate(44deg); }
+
+    .cat-tail {
+      fill: none; stroke: var(--pulse-ear); stroke-width: 7.5; stroke-linecap: round;
+      transform-origin: 126px 128px;
+      animation: catTailWag 4.6s ease-in-out infinite;
+      transition: stroke .35s;
+    }
+    .halo[data-level="danger"] .cat-tail { animation: none; transform: rotate(-14deg) scale(1.06); }
+
+    .cat-eye-grp {
+      transform-box: fill-box; transform-origin: 50% 50%;
+      animation: catBlink 5.2s infinite;
+    }
+    .cat-eye-grp.r { animation-delay: .07s; }
+    .cat-eye { fill: #2D2347; }
+    html[data-surface="nebula"][data-agy-dark="1"] .cat-eye {
+      fill: #151029;
+      stroke: #C8B6FF;
+      stroke-width: 1.3;
+    }
+    .cat-eye-glint { fill: #ffffff; opacity: .96; }
+    .halo[data-level="danger"] .cat-eye-grp { animation: none; transform: scaleY(.45); }
+    .cat-nose { fill: var(--pulse-nose); }
+    .cat-mouth { fill: none; stroke: var(--pulse-nose); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .cat-whisk { fill: none; stroke: var(--pulse-whisker); stroke-width: 1.3; stroke-linecap: round; }
+    .cat-spark { fill: var(--pulse-gold); opacity: .75; animation: catSparkle 3.4s ease-in-out infinite; }
+
+    @keyframes catEarTwitch {
+      0%, 84%, 100% { transform: rotate(0deg); }
+      87% { transform: rotate(10deg) translateY(-1px); }
+      90% { transform: rotate(-3deg); }
+      93% { transform: rotate(5deg); }
+      96% { transform: rotate(0deg); }
+    }
+    @keyframes catTailWag {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(6deg); }
+    }
+    @keyframes catBlink {
+      0%, 92%, 100% { transform: scaleY(1); }
+      96% { transform: scaleY(.12); }
+    }
+    @keyframes catSparkle {
+      0%, 100% { opacity: .35; transform: scale(.88); }
+      50% { opacity: .95; transform: scale(1.12); }
+    }
+
+    .halo-c {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding-top: 36px; pointer-events: none; text-align: center;
+    }
+    .halo-c .halo-num {
+      font-size: 20px; font-weight: 700; color: var(--ink); line-height: 1.1;
+    }
+    .halo-c .halo-num small {
+      font-size: 10.5px; font-weight: 500; color: var(--ink-muted); margin-left: 2px;
+    }
+    .halo-c .halo-rem {
+      margin-top: 4px; padding: 1px 8px; border-radius: 999px;
+      font-size: 10.5px; font-weight: 600;
+      background: var(--surface-subtle); color: var(--ink-secondary);
+    }
+    .halo[data-level="warn"] .halo-rem {
+      color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent);
+    }
+    .halo[data-level="danger"] .halo-rem {
+      color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent);
+    }
   </style>
 </head>
 <body>
@@ -846,14 +1573,18 @@
           <span class="lock-chip hidden" id="pinBadge">已锁定</span>
         </div>
 
-        <div class="ctx-headline">
-          <div class="ctx-primary-num" id="ctxMainNum">
-            -- <small>/ 524K</small>
-          </div>
-          <div class="ctx-rem-badge" id="ctxRemBadge">剩余 --%</div>
-        </div>
+        <div class="nebula-halo-wrap" id="nebulaHaloHost"></div>
 
-        <div class="seg-bar-track" id="segBarTrack"></div>
+        <div class="ctx-standard-meter" id="ctxStandardMeter">
+          <div class="ctx-headline">
+            <div class="ctx-primary-num" id="ctxMainNum">
+              -- <small>/ 524K</small>
+            </div>
+            <div class="ctx-rem-badge" id="ctxRemBadge">剩余 --%</div>
+          </div>
+
+          <div class="seg-bar-track" id="segBarTrack"></div>
+        </div>
         <div class="legend-list" id="legendList"></div>
 
         <div class="vital-strip">
@@ -936,6 +1667,7 @@
             <span class="vital-num" id="t7Cache">--%</span>
           </div>
         </div>
+        <div class="ins-grid" id="trendInsights"></div>
       </section>
 
       <section class="panel-block">
@@ -948,7 +1680,9 @@
     </div>
   </main>
 
-  <script>
+  <script type="module">
+    import { estimateDepletion } from "./pulse-depletion.js";
+
     const SEG_COLORS = {
       tools: "var(--seg-tools)",
       messages: "var(--seg-messages)",
@@ -957,7 +1691,10 @@
       thinking: "var(--seg-thinking)"
     };
 
-    const SURFACES = ["google", "claude", "nebula", "everforest", "kanagawa", "bauhaus", "dark"];
+    const SURFACES = ["google", "claude", "nebula", "everforest", "kanagawa", "bauhaus", "edgerunners", "dark"];
+    const HALO_C = 402.12;
+    const HALO_GAP = 3;
+    let selectedPoolKey = "";
     const RESERVED_CONV_IDS = new Set(["auto", "blank", "__blank__", "none", "null", "undefined", "invalid"]);
     const CONV_ID_RX = /^[a-z0-9][a-z0-9_-]{3,127}$/i;
 
@@ -1041,13 +1778,39 @@
       return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     }
 
-    function applySurface(mode) {
-      const sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-      const resolved = SURFACES.includes(mode) ? mode : (sysDark ? "dark" : "google");
-      document.documentElement.setAttribute("data-surface", resolved);
+    function currentSurface() {
+      return document.documentElement.getAttribute("data-surface") || "google";
     }
 
-    applySurface(initParams.get("theme"));
+    function applySurface(mode, darkOverride) {
+      const sysDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const raw = String(mode || "").trim().toLowerCase();
+      const resolved = SURFACES.includes(raw) ? raw : (sysDark ? "dark" : "google");
+      document.documentElement.setAttribute("data-surface", resolved);
+
+      let isDark = false;
+      if (resolved === "edgerunners" || resolved === "dark") {
+        isDark = true;
+      } else if (typeof darkOverride === "boolean") {
+        isDark = darkOverride;
+      } else if (darkOverride === "1" || darkOverride === "true") {
+        isDark = true;
+      } else if (darkOverride === "0" || darkOverride === "false") {
+        isDark = false;
+      } else if (["google", "nebula", "kanagawa", "bauhaus"].includes(resolved)) {
+        isDark = sysDark;
+      }
+
+      if (isDark) document.documentElement.setAttribute("data-agy-dark", "1");
+      else document.documentElement.removeAttribute("data-agy-dark");
+
+      if (latestData) {
+        renderContextAndSteps(latestData);
+        renderQuotaSection(latestData.quota, latestData.metrics);
+      }
+    }
+
+    applySurface(initParams.get("theme"), initParams.get("dark"));
 
     // Initialize optional hostConv / conv URL query parameters
     (function initSelectionFromUrl() {
@@ -1114,30 +1877,94 @@
       return "danger";
     }
 
-    function quotaRow(label, bucket) {
+    function fmtDepletionMs(ms) {
+      if (!Number.isFinite(ms) || ms <= 0) return "--";
+      const hrs = ms / 3600000;
+      if (hrs >= 48) return `${(hrs / 24).toFixed(1)} 天`;
+      if (hrs >= 1) return `${hrs.toFixed(1)} 小时`;
+      return `${Math.max(1, Math.round(hrs * 60))} 分钟`;
+    }
+
+    function fmtSampleAge(ts) {
+      const diffMin = Math.max(0, Math.round((Date.now() - Number(ts || 0)) / 60000));
+      if (diffMin < 1) return "刚刚";
+      if (diffMin < 60) return `${diffMin}分钟前`;
+      const hrs = diffMin / 60;
+      if (hrs < 24) return `${hrs.toFixed(1)}小时前`;
+      return `${(hrs / 24).toFixed(1)}天前`;
+    }
+
+    function renderPoolProgress(remaining, lvl) {
+      const pct = Math.max(0, Math.min(100, Number(remaining || 0)));
+      if (currentSurface() === "edgerunners") {
+        const lit = Math.round(pct / 10);
+        let cells = "";
+        for (let i = 0; i < 10; i++) {
+          cells += `<i class="${i < lit ? "on" : ""}"></i>`;
+        }
+        return `<div class="hud-bar">${cells}</div>`;
+      }
+      return `<div class="pcell-bar"><i style="width:${pct.toFixed(1)}%"></i></div>`;
+    }
+
+    function quotaPoolRow(label, bucket) {
       const remaining = bucket?.remainingPct;
       const hasValue = Number.isFinite(remaining);
       const reset = bucket?.resetInSec
         ? fmtDurationSec(bucket.resetInSec)
         : (hasValue && remaining >= 100 ? "满额就绪" : "");
       const lvl = quotaLevelClass(remaining);
-      const status = hasValue ? `剩余 ${remaining}%` : bucket?.disabled ? "暂不可用" : "宿主未提供";
-      return `<div class="bucket-row">
-        <div class="bucket-meta">
-          <span class="bucket-kind">${label}</span>
-          <span class="bucket-right">
-            ${reset ? `<span class="reset-chip">${escapeHtml(reset)}</span>` : ""}
-            <span class="bucket-stat ${lvl}">${status}</span>
-          </span>
+      const statusText = hasValue ? `${remaining}%` : (bucket?.disabled ? "停用" : "--");
+      return `<div class="pcell-row">
+        <span class="pcell-l">${label}</span>
+        <div class="pcell" data-level="${lvl}">
+          <span class="pcell-v">${statusText}</span>
+          ${hasValue ? renderPoolProgress(remaining, lvl) : `<span style="font-size:11px;color:var(--ink-muted);">${bucket?.disabled ? "暂不可用" : "宿主未提供"}</span>`}
         </div>
-        ${hasValue ? `<div class="meter-track"><div class="meter-fill ${lvl === "good" ? "" : lvl}" style="width:${Math.max(0, Math.min(100, remaining))}%"></div></div>` : ""}
+        <span class="pcell-s">${escapeHtml(reset || (hasValue ? "" : "--"))}</span>
       </div>`;
+    }
+
+    function buildForecastHTML(pool, samples) {
+      const win = pool.windowWeekly && Number.isFinite(pool.windowWeekly.remainingPct)
+        ? pool.windowWeekly
+        : (pool.window5h && Number.isFinite(pool.window5h.remainingPct) ? pool.window5h : null);
+      if (!win) return "";
+
+      const est = estimateDepletion({
+        remainingPct: win.remainingPct,
+        resetInSec: win.resetInSec,
+        samples: samples || []
+      });
+
+      const needStr = Number.isFinite(est.needPctPerHr) ? `${est.needPctPerHr.toFixed(2)}%/时` : "--";
+      let leadHtml = "";
+      let pillHtml = "";
+
+      if (est.sampleN < 2 || est.verdict === "flat") {
+        leadHtml = Number.isFinite(est.needPctPerHr)
+          ? `<span class="f-lead faint">保持 ≤ <b>${needStr}</b> 可撑到重置</span>`
+          : `<span class="f-lead faint">等待积累更多采样点</span>`;
+        pillHtml = `<span class="pill">记录中 (${est.sampleN})</span>`;
+      } else if (est.verdict === "over" && est.depletion && !est.resetBound) {
+        leadHtml = `<span class="f-lead">按当前速度约 <b>${fmtDepletionMs(est.depletion)}</b> 后见底</span>`;
+        pillHtml = `<span class="pill bad">可能提前见底</span>`;
+      } else if (est.verdict === "under" || est.resetBound) {
+        leadHtml = `<span class="f-lead">按当前速度 <b>重置前用不完</b>（安全线 ${needStr}）</span>`;
+        pillHtml = `<span class="pill good">余量富足</span>`;
+      } else {
+        leadHtml = `<span class="f-lead">当前消耗与重置节奏基本匹配（约 ${needStr}）</span>`;
+        pillHtml = `<span class="pill good">节奏安全</span>`;
+      }
+
+      return `<div class="forecast"><span class="f-lbl">续航预估</span>${leadHtml}${pillHtml}</div>`;
     }
 
     function renderQuotaSection(quota, metrics) {
       const container = document.getElementById("quotaList");
       const metaEl = document.getElementById("quotaStatusMeta");
       const pools = quota?.pools || [];
+      const samplesByPool = quota?.samplesByPool || {};
 
       if (quota?.stale && pools.length) {
         metaEl.textContent = "上次同步 · 条长代表剩余";
@@ -1161,30 +1988,172 @@
       }
 
       const activeKey = quota?.activePool?.key || "";
-      container.innerHTML = pools.map((p) => {
+      if (!selectedPoolKey || !pools.some((p) => p.key === selectedPoolKey)) {
+        selectedPoolKey = activeKey || pools[0].key;
+      }
+
+      container.innerHTML = `<div class="pool-acc">${pools.map((p) => {
         const isCurrent = p.key === activeKey;
-        return `
-          <div class="quota-pool">
-            <div class="pool-header">
-              <span class="pool-name">
-                ${escapeHtml(p.label)}
-                ${isCurrent ? `<span class="pool-tag">当前会话</span>` : ""}
-              </span>
+        const isSel = p.key === selectedPoolKey;
+        const primaryWin = p.windowWeekly && Number.isFinite(p.windowWeekly.remainingPct)
+          ? p.windowWeekly
+          : p.window5h;
+        const dotLvl = quotaLevelClass(primaryWin?.remainingPct);
+        const poolSamples = Array.isArray(samplesByPool[p.key]) ? samplesByPool[p.key] : [];
+        const est = primaryWin && Number.isFinite(primaryWin.remainingPct)
+          ? estimateDepletion({ remainingPct: primaryWin.remainingPct, resetInSec: primaryWin.resetInSec, samples: poolSamples })
+          : null;
+
+        let detailsHtml = "";
+        if (isSel) {
+          const resetShort = primaryWin?.resetInSec ? fmtDurationSec(primaryWin.resetInSec).replace(/后重置$/, "") : "--";
+          const paceStr = est && Number.isFinite(est.needPctPerHr) ? `≤${est.needPctPerHr.toFixed(1)}%/h` : "--";
+          const slopeStr = est && Number.isFinite(est.slopePctPerHr) && est.slopePctPerHr < -0.01
+            ? `${(-est.slopePctPerHr).toFixed(1)}%/h`
+            : "平稳";
+          const recentSamples = poolSamples.slice(-6).reverse();
+          const samplesHtml = recentSamples.length > 0
+            ? `<details class="samples-wrap"><summary>预估依据：最近 ${poolSamples.length} 条真实采样记录</summary>
+                <ul class="samples">${recentSamples.map((s) => `
+                  <li>
+                    <span class="smp-bar"><i style="width:${Math.max(0, Math.min(100, Number(s.r || 0)))}%"></i></span>
+                    <span class="smp-t">${escapeHtml(fmtSampleAge(s.t))}</span>
+                    <b>${Math.round(Number(s.r || 0))}%</b>
+                  </li>`).join("")}
+                </ul>
+              </details>`
+            : "";
+
+          detailsHtml = `
+            <div class="pcell-rows">
+              ${quotaPoolRow("5h 窗口", p.window5h)}
+              ${quotaPoolRow("每周额度", p.windowWeekly)}
             </div>
-            ${quotaRow("5 小时滚动额度", p.window5h)}
-            ${quotaRow("每周总额度", p.windowWeekly)}
+            <div class="pool-insights">
+              <div class="ins"><span class="ins-l">周剩余</span><span class="ins-v">${Number.isFinite(primaryWin?.remainingPct) ? primaryWin.remainingPct + "%" : "--"}</span></div>
+              <div class="ins"><span class="ins-l">距重置</span><span class="ins-v">${escapeHtml(resetShort)}</span></div>
+              <div class="ins"><span class="ins-l">安全节奏</span><span class="ins-v">${paceStr}</span></div>
+              <div class="ins"><span class="ins-l">近期速率</span><span class="ins-v">${slopeStr}</span></div>
+            </div>
+            ${buildForecastHTML(p, poolSamples)}
+            ${samplesHtml}
+          `;
+        }
+
+        return `
+          <div class="pool-card ${isSel ? "is-sel" : ""}">
+            <button type="button" class="pool-tab" data-pool-key="${escapeHtml(p.key)}">
+              <span class="pool-tab-dot ${dotLvl}"></span>
+              <span class="pool-tab-name">${escapeHtml(p.label)}</span>
+              ${isCurrent ? `<span class="pool-tab-cur">当前会话</span>` : ""}
+              <span style="font-size:11.5px;color:var(--ink-secondary);font-weight:700;">${Number.isFinite(primaryWin?.remainingPct) ? primaryWin.remainingPct + "%" : "--"}</span>
+              <span class="pool-tab-chev">›</span>
+            </button>
+            ${detailsHtml}
           </div>
         `;
+      }).join("")}</div>`;
+
+      container.querySelectorAll(".pool-tab[data-pool-key]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedPoolKey = btn.dataset.poolKey || "";
+          renderQuotaSection(quota, metrics);
+        });
+      });
+    }
+
+    function renderNebulaHalo(m) {
+      const host = document.getElementById("nebulaHaloHost");
+      const std = document.getElementById("ctxStandardMeter");
+      if (!host || !std) return;
+
+      const isNebula = currentSurface() === "nebula";
+      host.classList.toggle("active", isNebula && Boolean(m));
+      std.classList.toggle("hide-for-halo", isNebula && Boolean(m));
+      if (!isNebula || !m) {
+        host.innerHTML = "";
+        return;
+      }
+
+      const lv = m.contextPct >= 82 ? "danger" : (m.contextPct >= 60 ? "warn" : "good");
+      const bList = m.breakdown || [];
+      let accPct = 0;
+      const arcs = bList.map((b) => {
+        const w = m.contextLimit > 0 ? (b.tokens / m.contextLimit) * 100 : 0;
+        const len = Math.max(0, (w / 100) * HALO_C - HALO_GAP);
+        const offset = -((accPct / 100) * HALO_C + HALO_GAP / 2);
+        accPct += w;
+        return `<circle class="arc seg-${escapeHtml(b.key)}" data-key="${escapeHtml(b.key)}" cx="80" cy="80" r="64" stroke-dasharray="${len.toFixed(2)} ${(HALO_C - len).toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"><title>${escapeHtml(b.label)} ${fmtTok(b.tokens)}</title></circle>`;
       }).join("");
+
+      host.innerHTML = `
+        <div class="halo" id="nebulaHalo" data-level="${lv}">
+          <svg viewBox="0 0 160 160" aria-hidden="true">
+            <defs>
+              <linearGradient id="nebulaEarGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--pulse-ear-in-top)"/>
+                <stop offset="100%" stop-color="var(--pulse-ear-in-bot)"/>
+              </linearGradient>
+            </defs>
+            <path class="cat-tail" d="M 131 124 C 154 132 165 108 153 91 C 149 85 151 78 156 75"/>
+            <g transform="rotate(-90 80 80)">
+              <circle class="h-track" cx="80" cy="80" r="64"/>
+              ${arcs}
+            </g>
+            <g class="cat-ears">
+              <g class="cat-ear l">
+                <path class="ear-outer" d="M 24 51 C 18 33 23 13 33 4 C 36 2 39 3 43 6 C 52 13 61 19 69 22 C 54 27 38 37 24 51 Z"/>
+                <path class="ear-in" d="M 32 41 C 29 29 33 18 38 12 C 46 17 53 21 60 24 C 49 28 39 34 32 41 Z"/>
+                <path class="ear-tuft" d="M 35 33 Q 42 29 48 31 M 38 26 Q 44 24 49 25"/>
+              </g>
+              <g class="cat-ear r">
+                <path class="ear-outer" d="M 136 51 C 142 33 137 13 127 4 C 124 2 121 3 117 6 C 108 13 99 19 91 22 C 106 27 122 37 136 51 Z"/>
+                <path class="ear-in" d="M 128 41 C 131 29 127 18 122 12 C 114 17 107 21 100 24 C 111 28 121 34 128 41 Z"/>
+                <path class="ear-tuft" d="M 125 33 Q 118 29 112 31 M 122 26 Q 116 24 111 25"/>
+              </g>
+            </g>
+            <path class="cat-spark" d="M 142 22 L 144 27 L 149 29 L 144 31 L 142 36 L 140 31 L 135 29 L 140 27 Z"/>
+            <g class="cat-facemark">
+              <g class="cat-eye-grp l">
+                <ellipse class="cat-eye" cx="61" cy="59" rx="4.4" ry="5.1"/>
+                <circle class="cat-eye-glint" cx="62.5" cy="57.2" r="1.45"/>
+              </g>
+              <g class="cat-eye-grp r">
+                <ellipse class="cat-eye" cx="99" cy="59" rx="4.4" ry="5.1"/>
+                <circle class="cat-eye-glint" cx="100.5" cy="57.2" r="1.45"/>
+              </g>
+              <path class="cat-nose" d="M 76.5 68.5 Q 80 66.2 83.5 68.5 Q 81.8 72.6 80 73.2 Q 78.2 72.6 76.5 68.5 Z"/>
+              <path class="cat-mouth" d="M 80 73.2 V 75.8 M 73.5 76.8 Q 76.8 80.5 80 75.8 Q 83.2 80.5 86.5 76.8"/>
+              <path class="cat-whisk" d="M 54 69 Q 45 67 36 68 M 54 73.5 Q 45 74.5 37 77 M 106 69 Q 115 67 124 68 M 106 73.5 Q 115 74.5 123 77"/>
+            </g>
+          </svg>
+          <div class="halo-c">
+            <span class="halo-num">${fmtTok(m.latestContextTokens)}<small>/ ${fmtTok(m.contextLimit)}</small></span>
+            <span class="halo-rem">剩余 ${m.remainingPct}%</span>
+          </div>
+        </div>
+      `;
+
+      host.querySelectorAll(".arc[data-key]").forEach((arcEl) => {
+        arcEl.addEventListener("mouseenter", () => applySegHoverState(arcEl.dataset.key));
+        arcEl.addEventListener("mouseleave", () => applySegHoverState(null));
+      });
     }
 
     function applySegHoverState(key) {
       hoveredSegKey = key;
       const track = document.getElementById("segBarTrack");
       const legend = document.getElementById("legendList");
+      const halo = document.getElementById("nebulaHalo");
       if (track) {
         track.classList.toggle("has-hover", !!key);
         track.querySelectorAll(".seg-piece").forEach((el) => {
+          el.classList.toggle("is-active", el.dataset.key === key);
+        });
+      }
+      if (halo) {
+        halo.classList.toggle("has-hover", !!key);
+        halo.querySelectorAll(".arc").forEach((el) => {
           el.classList.toggle("is-active", el.dataset.key === key);
         });
       }
@@ -1284,6 +2253,7 @@
 
       const track = document.getElementById("segBarTrack");
       const legend = document.getElementById("legendList");
+      renderNebulaHalo(null);
       if (track) {
         track.classList.remove("has-hover");
         track.innerHTML = "";
@@ -1349,6 +2319,7 @@
       const track = document.getElementById("segBarTrack");
       const legend = document.getElementById("legendList");
       const bList = m.breakdown || [];
+      renderNebulaHalo(m);
 
       if (bList.length > 0 && m.contextLimit > 0) {
         track.innerHTML = bList.map((b) => {
@@ -1434,6 +2405,21 @@
       document.getElementById("t7Total").textContent = fmtTok(trend.totals?.tokens || 0);
       document.getElementById("t7Out").textContent = fmtTok(trend.totals?.output || 0);
       document.getElementById("t7Cache").textContent = (trend.totals?.cacheHitPct ?? 0) + "%";
+
+      const insEl = document.getElementById("trendInsights");
+      if (insEl) {
+        const activeDays = days.filter((d) => d.total > 0);
+        const avgDay = activeDays.length ? Math.round((trend.totals?.tokens || 0) / activeDays.length) : 0;
+        const peakDay = days.reduce((best, d) => (d.total > (best?.total || 0) ? d : best), null);
+        const totalTok = Number(trend.totals?.tokens || 0);
+        const outShare = totalTok > 0 ? ((Number(trend.totals?.output || 0) / totalTok) * 100).toFixed(1) + "%" : "--";
+        insEl.innerHTML = `
+          <div class="ins"><span class="ins-l">活跃日均</span><span class="ins-v">${fmtTok(avgDay)}</span><span class="ins-s">${activeDays.length}/7 天活跃</span></div>
+          <div class="ins"><span class="ins-l">峰值日</span><span class="ins-v">${peakDay && peakDay.total > 0 ? fmtTok(peakDay.total) : "--"}</span><span class="ins-s">${peakDay && peakDay.total > 0 ? escapeHtml(peakDay.label) : "暂无"}</span></div>
+          <div class="ins"><span class="ins-l">缓存复用</span><span class="ins-v">${trend.totals?.cacheHitPct ?? 0}%</span><span class="ins-s">省下重复输入</span></div>
+          <div class="ins"><span class="ins-l">输出占比</span><span class="ins-v">${outShare}</span><span class="ins-s">总输出 ${fmtTok(trend.totals?.output || 0)}</span></div>
+        `;
+      }
 
       document.getElementById("barsGrid").innerHTML = days.map((d) => {
         const hPct = d.total > 0 ? Math.max(6, (d.total / maxDay) * 96) : 3;
@@ -1678,7 +2664,7 @@
       if (!isTrustedHostOrigin(event.origin, event.source)) return;
       if (!event.data || typeof event.data !== "object") return;
       if (event.data.type === "gemini-pulse:surface") {
-        applySurface(event.data.surface);
+        applySurface(event.data.surface, event.data.dark);
       } else if (event.data.type === "gemini-pulse:host-conversation") {
         applyHostConversationMessage(event.data);
       } else if (event.data.type === "gemini-pulse:active") {

@@ -1,10 +1,10 @@
-# Antigravity 社区主题与效率增强包（v3.0.0 正式版）
+# Antigravity 社区主题与效率增强包（v3.2.0 正式版）
 
 > **一句话总结**：面向 Windows 版 Google Antigravity 桌面端的免费社区美化与效率增强一体包（整包仅 **~9.9 MB**）——在不破坏官方安装包的前提下，提供 **5 套亮暗双模主题（4 套重绘 + 新增《赛博朋克：边缘行者》）**、**内置可选的四态 3D 骨骼桌宠（零 WebP 帧图，仅 ~5 MB）**、**Codex 风格多段注释胶囊**、**图片预览关闭按钮防误触修复**、**512K 上下文圆环 + Gemini Pulse 配额看板**、**分类模型选择器**、**本地文件右键直达** 与 **全量简体中文界面**，支持一键安装与一键无损还原官方原版。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows-0078D4.svg)](#方式二windows-双击一键运行)
-[![Release](https://img.shields.io/badge/Release-v3.0.0-1a73e8.svg)](https://github.com/yuhaojie217/antigravity-community-kit/releases)
+[![Release](https://img.shields.io/badge/Release-v3.2.0-1a73e8.svg)](https://github.com/yuhaojie217/antigravity-community-kit/releases)
 
 > 💬 **社区交流与反馈 QQ 群**：**`1137980225`**（欢迎进群聊日常用法、提交主题反馈与脑洞建议！）
 
@@ -17,7 +17,7 @@
 把本压缩包解压到任意英文路径后，直接在 **Antigravity / Codex / Claude Code** 等助手里发送下面这句话即可：
 
 ```text
-请阅读我解压目录里的 AGENT_INSTALL.md，按里面的步骤帮我自动检查环境、安装 Antigravity Community Kit v3.0.0（默认带上 3D 桌宠；如果我不需要桌宠再跳过），并完成自检验证。
+请阅读我解压目录里的 AGENT_INSTALL.md，按里面的步骤帮我自动检查环境、安装 Antigravity Community Kit v3.2.0（默认带上 3D 桌宠；如果我不需要桌宠再跳过），并完成自检验证。
 ```
 
 > Agent 会自动读取根目录的 [AGENT_INSTALL.md](AGENT_INSTALL.md)，处理好主题注入、插件启用、桌宠开关与 `app.asar` 重注提示。
@@ -38,12 +38,18 @@
 
 ---
 
+## v3.2.0 核心更新内容
+
+- **Claude 主题回归**：暖纸陶土配色、Claude娘背景画（主页/对话双图）、陶土流光输入框边框、粒子唤醒光点。
+- **Clawd 桌宠**：像素小螃蟹住在输入框上方，会眨眼、挥手、睡觉，生成时有思考状态。
+- 赛博朋克主题去掉鸡肋的配色切换按钮。
+
 ## v3.0.0 核心更新内容
 
 ### 1. 五套亮暗双模主题大翻新（4 套重绘 + 1 套新增）
 - **谷歌本系（`google`）**、**星云紫（`nebula`）**、**浮世绘·神奈川（`kanagawa`）**、**包豪斯（`bauhaus`）** 四套主题重点重绘：独立背景画布层（空白页完整展示、对话中柔和淡退不抢视线）、重绘顶栏与专属徽章按钮、毛玻璃输入框与引用胶囊。
 - **全新主题《赛博朋克：边缘行者》（`edgerunners`）**：赛博高对比视觉与可切换子配色。
-- 旧版 `claude` / `everforest` 偏好会自动平滑迁移到 `kanagawa`。
+- 旧版 `everforest` 偏好会自动平滑迁移到 `kanagawa`。
 
 ### 2. 内置可选：哈基米四态 3D 骨骼桌宠（`plugins/hakimi-pet/`）
 - 彻底砍掉旧版近 200 MB 的 WebP 帧图包，换成 **Three.js + GLB 四态实时骨骼模型**，整套插件缩水至 **~5.5 MB**，因此已直接合并进 3.0 一体包。
@@ -84,10 +90,10 @@ python uninstall.py
 ## 目录结构
 
 ```text
-antigravity-community-kit-v3.0.0/
+antigravity-community-kit-v3.2.0/
 ├── README.md                  # 本说明文档
 ├── AGENT_INSTALL.md           # 写给 AI Agent 的一键自动配置指南
-├── RELEASE-NOTES-3.0.md       # v3.0.0 更新日志
+├── RELEASE-NOTES-3.0.md       # v3.2.0 更新日志
 ├── install_windows.bat        # Windows 双击一键完整安装
 ├── install_theme_only.bat     # Windows 双击仅安装主题（不含桌宠）
 ├── toggle_pet.bat             # Windows 双击桌宠开关与独立演示台菜单
