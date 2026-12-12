@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0"
 echo ============================================================
-echo   Antigravity Community Kit v3.0.0 - Full Install
+echo   Antigravity Community Kit v3.3.1 - Full Install
 echo ============================================================
 echo.
 where python >nul 2>nul

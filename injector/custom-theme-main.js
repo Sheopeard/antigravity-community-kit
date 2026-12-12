@@ -13,7 +13,7 @@
 //    to renderers on dom-ready, on bounded startup backoff if Sidecar starts
 //    slightly later, and on port.txt change (zero continuous polling).
 
-const { ipcMain, Menu, shell, clipboard } = require('electron');
+const { app, BaseWindow, BrowserWindow, ipcMain, Menu, shell, clipboard } = require('electron');
 const { execFile } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -42,6 +42,8 @@ let knownTelemetryPort = null;
 let knownPetBridge = null;
 let embeddedPetHost = null;
 let embeddedPetStarting = null;
+let petAutoStopTimer = null;
+let petQuitFallbackTimer = null;
 let portWatch = null;
 let petBridgeWatch = null;
 let watchDebounce = null;
@@ -164,6 +166,56 @@ function isPetPluginEnabled() {
     }
 }
 
+function registerPetAuxWindow(win) {
+    try {
+        const hw = require('./hubWindows');
+        if (hw && typeof hw.registerAuxWindow === 'function') {
+            hw.registerAuxWindow(win);
+        }
+    } catch (_) {}
+}
+
+function focusOrCreateHostWindow(options = {}) {
+    const mode = options && options.mode === 'toggle' ? 'toggle' : 'show';
+    try {
+        const utils = require('./utils');
+        const ls = require('./languageServer');
+        const wins = typeof utils.getLocalHubWindows === 'function' ? utils.getLocalHubWindows() : [];
+        if (wins.length > 0) {
+            const hostWin = wins[0];
+            if (mode === 'toggle' && !hostWin.isMinimized() && hostWin.isVisible() && hostWin.isFocused()) {
+                hostWin.minimize();
+                return { ok: true, action: 'minimized' };
+            }
+            if (hostWin.isMinimized()) hostWin.restore();
+            hostWin.show();
+            if (process.platform === 'win32' && typeof hostWin.setAlwaysOnTop === 'function') {
+                const wasOnTop = typeof hostWin.isAlwaysOnTop === 'function' ? hostWin.isAlwaysOnTop() : false;
+                if (!wasOnTop) {
+                    hostWin.setAlwaysOnTop(true);
+                    setTimeout(() => {
+                        try {
+                            if (!hostWin.isDestroyed()) hostWin.setAlwaysOnTop(false);
+                        } catch (_) {}
+                    }, 60);
+                }
+            }
+            hostWin.focus();
+            try { app.focus({ steal: true }); } catch (_) {}
+            return { ok: true, action: 'focused' };
+        }
+        const port = ls && typeof ls.getLsPort === 'function' ? ls.getLsPort() : 0;
+        if (typeof utils.showOrCreateWindow === 'function') {
+            utils.showOrCreateWindow(port);
+            try { app.focus({ steal: true }); } catch (_) {}
+            return { ok: true, action: 'created' };
+        }
+    } catch (err) {
+        console.error('[agy-theme] focusOrCreateHostWindow error:', err && err.message);
+    }
+    return { ok: false, action: 'unavailable' };
+}
+
 async function ensureEmbeddedPetPlugin() {
     if (!isPetPluginEnabled()) return null;
     if (embeddedPetHost && typeof embeddedPetHost.isRunning === 'function' && embeddedPetHost.isRunning()) {
@@ -178,6 +230,8 @@ async function ensureEmbeddedPetPlugin() {
             const info = await mod.start({
                 assetsDir: path.join(PET_PLUGIN_DIR, 'assets'),
                 getTelemetryPort: () => knownTelemetryPort,
+                registerAuxWindow: registerPetAuxWindow,
+                focusOrCreateHostWindow: focusOrCreateHostWindow,
             });
             return info && info.port && info.token ? info : null;
         } catch (err) {
@@ -301,10 +355,104 @@ function ensurePortWatcher() {
     }
 }
 
+function isRunInBackgroundEnabled() {
+    try {
+        let storagePath = '';
+        try {
+            const paths = require('./paths');
+            if (paths && typeof paths.getAppStoragePath === 'function') {
+                storagePath = paths.getAppStoragePath();
+            }
+        } catch (_) {}
+        if (!storagePath && app && typeof app.getPath === 'function') {
+            storagePath = path.join(app.getPath('userData'), 'app_storage.json');
+        }
+        if (storagePath && fs.existsSync(storagePath)) {
+            const parsed = JSON.parse(fs.readFileSync(storagePath, 'utf8'));
+            if (parsed && Object.prototype.hasOwnProperty.call(parsed, 'runInBackground')) {
+                const val = parsed.runInBackground;
+                if (val === true || val === 'true') return true;
+                if (val === false || val === 'false') return false;
+            }
+        }
+    } catch (_) {}
+    // Matches Antigravity SettingsService DEFAULTS: true on macOS, false on Windows/Linux.
+    return process.platform === 'darwin';
+}
+
+function getRemainingNonPetWindows(petWin) {
+    const unique = new Set();
+    try {
+        if (BrowserWindow && typeof BrowserWindow.getAllWindows === 'function') {
+            for (const w of BrowserWindow.getAllWindows()) unique.add(w);
+        }
+    } catch (_) {}
+    try {
+        if (BaseWindow && typeof BaseWindow.getAllWindows === 'function') {
+            for (const w of BaseWindow.getAllWindows()) unique.add(w);
+        }
+    } catch (_) {}
+    const remaining = [];
+    for (const w of unique) {
+        if (!w || (typeof w.isDestroyed === 'function' && w.isDestroyed())) continue;
+        if (petWin && w === petWin) continue;
+        remaining.push(w);
+    }
+    return remaining;
+}
+
+function cancelPendingPetAutoStop() {
+    if (petAutoStopTimer) {
+        clearTimeout(petAutoStopTimer);
+        petAutoStopTimer = null;
+    }
+    if (petQuitFallbackTimer) {
+        clearTimeout(petQuitFallbackTimer);
+        petQuitFallbackTimer = null;
+    }
+}
+
+function schedulePetCleanupIfHostClosed() {
+    cancelPendingPetAutoStop();
+    if (activeContents.size > 0) return;
+    if (isRunInBackgroundEnabled()) return;
+    if (!embeddedPetHost || typeof embeddedPetHost.stop !== 'function') return;
+
+    // Wait briefly so reloads / window handoffs are never interrupted.
+    petAutoStopTimer = setTimeout(() => {
+        petAutoStopTimer = null;
+        if (activeContents.size > 0) return;
+        if (isRunInBackgroundEnabled()) return;
+
+        const petWin = (embeddedPetHost && typeof embeddedPetHost.getPetWindow === 'function')
+            ? embeddedPetHost.getPetWindow()
+            : null;
+        if (getRemainingNonPetWindows(petWin).length > 0) return;
+
+        knownPetBridge = null;
+        const hostToStop = embeddedPetHost;
+        void Promise.resolve(hostToStop.stop('host-windows-closed')).catch(() => {});
+
+        // Fallback in case Electron suppresses 'window-all-closed' after destroy() of a hidden window.
+        petQuitFallbackTimer = setTimeout(() => {
+            petQuitFallbackTimer = null;
+            if (activeContents.size > 0) return;
+            if (isRunInBackgroundEnabled()) return;
+            if (getRemainingNonPetWindows(null).length > 0) return;
+            try {
+                if (app && typeof app.quit === 'function') {
+                    app.quit();
+                }
+            } catch (_) {}
+        }, 160);
+    }, 80);
+}
+
 exports.attach = function attach(wc) {
     if (!wc || typeof wc !== 'object' || attached.has(wc)) return;
     attached.add(wc);
     activeContents.add(wc);
+    cancelPendingPetAutoStop();
     ensureIpc();
     ensurePortWatcher();
     ensurePetBridgeWatcher();
@@ -317,9 +465,9 @@ exports.attach = function attach(wc) {
             if (petBridgeDebounce) { clearTimeout(petBridgeDebounce); petBridgeDebounce = null; }
             if (portWatch) { try { portWatch.close(); } catch (_) {} portWatch = null; }
             if (petBridgeWatch) { try { petBridgeWatch.close(); } catch (_) {} petBridgeWatch = null; }
-            if (embeddedPetHost && typeof embeddedPetHost.stop === 'function') {
-                void embeddedPetHost.stop('host-windows-closed');
-            }
+            // Tear down embedded pet window when "Run in background" is OFF (Windows default)
+            // so Electron triggers window-all-closed -> app.quit() cleanly without zombie processes.
+            schedulePetCleanupIfHostClosed();
         }
     });
 

@@ -39,6 +39,9 @@ contextBridge.exposeInMainWorld('hakimiPetBridge', {
   openContextMenu() {
     ipcRenderer.send('pet:open-context-menu');
   },
+  focusHost(options) {
+    ipcRenderer.send('pet:focus-host', options || {});
+  },
   executeAction(actionId) {
     return ipcRenderer.invoke('pet:execute-action', actionId);
   },

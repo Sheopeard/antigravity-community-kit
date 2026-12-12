@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0"
 echo ============================================================
-echo   Hakimi 3D Desktop Pet Manager (v3.0.0)
+echo   Hakimi 3D Desktop Pet Manager (v3.3.1)
 echo ============================================================
 echo.
 where python >nul 2>nul

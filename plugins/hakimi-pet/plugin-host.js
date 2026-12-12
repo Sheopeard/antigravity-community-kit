@@ -9,7 +9,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { app, BrowserWindow, Menu, ipcMain, screen } = require('electron');
+const { app, BaseWindow, BrowserWindow, Menu, ipcMain, screen } = require('electron');
 
 const PLUGIN_ROOT = __dirname;
 const PROTOTYPE_DIR = path.join(PLUGIN_ROOT, 'prototype');
@@ -24,7 +24,13 @@ let pulseRefreshTimer = null;
 let ipcRegistered = false;
 let isShuttingDown = false;
 let quitHookBound = false;
+let hostWindowGuardBound = false;
+let hostCloseCheckTimer = null;
+let hostQuitFallbackTimer = null;
+const watchedHostWindows = new WeakSet();
 let startPromise = null;
+let registerAuxWindowHook = null;
+let focusOrCreateHostWindowHook = null;
 
 function resolveAssetsDir(explicit) {
   if (explicit && fs.existsSync(explicit)) return explicit;
@@ -81,6 +87,73 @@ function isFromPetWindow(event) {
   return Boolean(win && !win.isDestroyed() && win.webContents === event.sender);
 }
 
+function findAntigravityHostWindow() {
+  const petWin = coordinator ? coordinator.getPetWindow() : null;
+  const seen = new Set();
+  const baseWins = BaseWindow && typeof BaseWindow.getAllWindows === 'function' ? BaseWindow.getAllWindows() : [];
+  const browserWins = BrowserWindow && typeof BrowserWindow.getAllWindows === 'function' ? BrowserWindow.getAllWindows() : [];
+  const all = [];
+  for (const w of [...baseWins, ...browserWins]) {
+    if (!w || seen.has(w) || (typeof w.isDestroyed === 'function' && w.isDestroyed())) continue;
+    seen.add(w);
+    if (petWin && w === petWin) continue;
+    all.push(w);
+  }
+  if (all.length === 0) return null;
+  const visible = all.find((w) => typeof w.isVisible === 'function' && w.isVisible());
+  return visible || all[0];
+}
+
+function focusAntigravityHostWindow(options = {}) {
+  if (typeof focusOrCreateHostWindowHook === 'function') {
+    const res = focusOrCreateHostWindowHook(options);
+    if (res && res.ok) {
+      setTimeout(() => {
+        try {
+          const pw = coordinator ? coordinator.getPetWindow() : null;
+          if (pw && !pw.isDestroyed()) pw.setAlwaysOnTop(true, 'screen-saver');
+        } catch (_) {}
+      }, 90);
+      return res;
+    }
+  }
+  const mode = options && options.mode === 'toggle' ? 'toggle' : 'show';
+  const hostWin = findAntigravityHostWindow();
+  if (!hostWin) {
+    try {
+      if (app && typeof app.emit === 'function') app.emit('activate');
+    } catch (_) {}
+    return { ok: false, action: 'activate-emitted' };
+  }
+  try {
+    if (mode === 'toggle' && !hostWin.isMinimized() && hostWin.isVisible() && hostWin.isFocused()) {
+      hostWin.minimize();
+      return { ok: true, action: 'minimized' };
+    }
+    if (hostWin.isMinimized()) hostWin.restore();
+    if (!hostWin.isVisible()) hostWin.show();
+    if (process.platform === 'win32' && typeof hostWin.setAlwaysOnTop === 'function') {
+      const wasOnTop = typeof hostWin.isAlwaysOnTop === 'function' ? hostWin.isAlwaysOnTop() : false;
+      if (!wasOnTop) {
+        hostWin.setAlwaysOnTop(true);
+        setTimeout(() => {
+          try {
+            if (!hostWin.isDestroyed()) hostWin.setAlwaysOnTop(false);
+          } catch (_) {}
+          try {
+            const pw = coordinator ? coordinator.getPetWindow() : null;
+            if (pw && !pw.isDestroyed()) pw.setAlwaysOnTop(true, 'screen-saver');
+          } catch (_) {}
+        }, 60);
+      }
+    }
+    hostWin.focus();
+    return { ok: true, action: 'focused' };
+  } catch (err) {
+    return { ok: false, error: String((err && err.message) || err) };
+  }
+}
+
 function createPetBrowserWindow(winOpts) {
   const win = new BrowserWindow({
     x: winOpts.x,
@@ -110,6 +183,9 @@ function createPetBrowserWindow(winOpts) {
 
   win.setAlwaysOnTop(true, 'screen-saver');
   win.setIgnoreMouseEvents(true, { forward: true });
+  if (typeof registerAuxWindowHook === 'function') {
+    try { registerAuxWindowHook(win); } catch (_) {}
+  }
   win.loadFile(path.join(PROTOTYPE_DIR, 'renderer', 'pet.html'));
 
   win.on('blur', () => {
@@ -214,6 +290,11 @@ function registerPetIpcHandlers() {
     popupNativeContextMenu();
   });
 
+  ipcMain.on('pet:focus-host', (event, payload) => {
+    if (!isFromPetWindow(event)) return;
+    coordinator.focusHostWindow(payload || {});
+  });
+
   try {
     ipcMain.handle('pet:execute-action', async (event, actionId) => {
       if (!isFromPetWindow(event)) return null;
@@ -227,6 +308,113 @@ function registerPetIpcHandlers() {
       return coordinator ? coordinator.getGlbModelBase64() : null;
     });
   } catch (_) {}
+}
+
+function getPetWindow() {
+  return coordinator && typeof coordinator.getPetWindow === 'function'
+    ? coordinator.getPetWindow()
+    : null;
+}
+
+function isHostRunInBackgroundEnabled() {
+  try {
+    if (app && typeof app.getPath === 'function') {
+      const storagePath = path.join(app.getPath('userData'), 'app_storage.json');
+      if (fs.existsSync(storagePath)) {
+        const parsed = JSON.parse(fs.readFileSync(storagePath, 'utf8'));
+        if (parsed && Object.prototype.hasOwnProperty.call(parsed, 'runInBackground')) {
+          const val = parsed.runInBackground;
+          if (val === true || val === 'true') return true;
+          if (val === false || val === 'false') return false;
+        }
+      }
+    }
+  } catch (_) {}
+  return process.platform === 'darwin';
+}
+
+function listOpenNonPetWindows() {
+  const petWin = getPetWindow();
+  const unique = new Set();
+  try {
+    if (BrowserWindow && typeof BrowserWindow.getAllWindows === 'function') {
+      for (const w of BrowserWindow.getAllWindows()) unique.add(w);
+    }
+  } catch (_) {}
+  try {
+    if (BaseWindow && typeof BaseWindow.getAllWindows === 'function') {
+      for (const w of BaseWindow.getAllWindows()) unique.add(w);
+    }
+  } catch (_) {}
+  const list = [];
+  for (const w of unique) {
+    if (!w || (typeof w.isDestroyed === 'function' && w.isDestroyed())) continue;
+    if (petWin && w === petWin) continue;
+    list.push(w);
+  }
+  return list;
+}
+
+function clearHostCloseTimers() {
+  if (hostCloseCheckTimer) {
+    clearTimeout(hostCloseCheckTimer);
+    hostCloseCheckTimer = null;
+  }
+  if (hostQuitFallbackTimer) {
+    clearTimeout(hostQuitFallbackTimer);
+    hostQuitFallbackTimer = null;
+  }
+}
+
+function scheduleCheckAfterHostWindowClosed() {
+  clearHostCloseTimers();
+  if (!isRunning()) return;
+  if (isHostRunInBackgroundEnabled()) return;
+
+  hostCloseCheckTimer = setTimeout(() => {
+    hostCloseCheckTimer = null;
+    if (!isRunning()) return;
+    if (isHostRunInBackgroundEnabled()) return;
+    if (listOpenNonPetWindows().length > 0) return;
+
+    void stop('all-host-windows-closed');
+    hostQuitFallbackTimer = setTimeout(() => {
+      hostQuitFallbackTimer = null;
+      if (isHostRunInBackgroundEnabled()) return;
+      if (listOpenNonPetWindows().length > 0) return;
+      try {
+        if (app && typeof app.quit === 'function') {
+          app.quit();
+        }
+      } catch (_) {}
+    }, 160);
+  }, 90);
+}
+
+function watchHostWindow(win) {
+  if (!win || typeof win !== 'object' || watchedHostWindows.has(win)) return;
+  const petWin = getPetWindow();
+  if (petWin && win === petWin) return;
+  if (typeof win.isDestroyed === 'function' && win.isDestroyed()) return;
+  watchedHostWindows.add(win);
+  clearHostCloseTimers();
+  if (typeof win.once === 'function') {
+    win.once('closed', () => {
+      scheduleCheckAfterHostWindowClosed();
+    });
+  }
+}
+
+function bindHostWindowCloseGuard() {
+  for (const w of listOpenNonPetWindows()) {
+    watchHostWindow(w);
+  }
+  if (hostWindowGuardBound || !app || typeof app.on !== 'function') return;
+  hostWindowGuardBound = true;
+  app.on('browser-window-created', (_event, win) => {
+    // Defer one tick so createPetBrowserWindow can assign petWin first.
+    setTimeout(() => watchHostWindow(win), 0);
+  });
 }
 
 function getBridgeInfo() {
@@ -244,6 +432,8 @@ async function start(options = {}) {
 
   startPromise = (async () => {
     isShuttingDown = false;
+    registerAuxWindowHook = typeof options.registerAuxWindow === 'function' ? options.registerAuxWindow : null;
+    focusOrCreateHostWindowHook = typeof options.focusOrCreateHostWindow === 'function' ? options.focusOrCreateHostWindow : null;
     if (app && typeof app.whenReady === 'function' && !app.isReady()) {
       await app.whenReady();
     }
@@ -264,6 +454,7 @@ async function start(options = {}) {
       getCursorScreenPoint: () => screen.getCursorScreenPoint(),
       getDisplayWorkArea: getDisplayWorkAreaForPoint,
       isHostConnected: () => Boolean(hostBridge && hostBridge.hasConnectedHost()),
+      onFocusHost: (opts) => focusAntigravityHostWindow(opts),
       emitToPetRenderer: (snapshot) => {
         const win = coordinator ? coordinator.getPetWindow() : null;
         if (win && !win.isDestroyed()) {
@@ -291,32 +482,18 @@ async function start(options = {}) {
 
     registerPetIpcHandlers();
 
-    const refreshPulseNow = (force) => {
-      if (!coordinator || isShuttingDown) return;
-      const latestUrl = detectLocalPulseMetricsUrl(options.getTelemetryPort);
-      if (latestUrl && isAllowedLocalPulseUrl(latestUrl) && coordinator.quotaHover) {
-        coordinator.quotaHover.pulseUrl = latestUrl;
-      }
-      if (coordinator.quotaHover && coordinator.quotaHover.pulseUrl) {
-        void coordinator.refreshQuotaIfStale(force);
-      }
-    };
-    refreshPulseNow(true);
-    pulseRefreshTimer = setInterval(() => refreshPulseNow(false), 15000);
-    if (typeof pulseRefreshTimer.unref === 'function') {
-      pulseRefreshTimer.unref();
-    }
-
     hostBridge = new HostHttpBridge({
       coordinator,
       bridgeFilePath: options.bridgeFilePath || undefined,
     });
     const info = await hostBridge.start();
     coordinator.ensurePetWindow();
+    bindHostWindowCloseGuard();
 
     if (!quitHookBound && app && typeof app.on === 'function') {
       quitHookBound = true;
       app.on('before-quit', () => {
+        clearHostCloseTimers();
         void stop('app-before-quit');
       });
     }
@@ -338,9 +515,18 @@ async function start(options = {}) {
 async function stop(reason = 'plugin-stop') {
   if (isShuttingDown) return;
   isShuttingDown = true;
+  clearHostCloseTimers();
   if (pulseRefreshTimer) {
     clearInterval(pulseRefreshTimer);
     pulseRefreshTimer = null;
+  }
+  // Dispose pet BrowserWindow synchronously BEFORE closing HTTP bridge so Electron
+  // immediately sees zero open windows and fires window-all-closed without waiting on sockets.
+  if (coordinator) {
+    try {
+      coordinator.dispose(reason);
+    } catch (_) {}
+    coordinator = null;
   }
   if (hostBridge) {
     try {
@@ -348,17 +534,12 @@ async function stop(reason = 'plugin-stop') {
     } catch (_) {}
     hostBridge = null;
   }
-  if (coordinator) {
-    try {
-      coordinator.dispose(reason);
-    } catch (_) {}
-    coordinator = null;
-  }
 }
 
 module.exports = {
   start,
   stop,
   getBridgeInfo,
+  getPetWindow,
   isRunning,
 };

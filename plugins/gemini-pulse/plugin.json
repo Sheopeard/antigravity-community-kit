@@ -3,7 +3,7 @@
   "name": "gemini-pulse",
   "displayName": "Gemini Pulse · 额度与上下文",
   "version": "1.0.0",
-  "description": "实时查看 Gemini 各模型配额池余量、重置倒计时、当前会话上下文窗口构成及 7 日用量趋势。",
+  "description": "实时查看 Gemini 各模型配额池余量、重置倒计时、当前会话上下文窗口构成及 Pulse 历史日历热力图（每天 / 每周 / 累计总量）。",
   "logo": "assets/logo.svg",
   "license": "MIT",
   "keywords": [

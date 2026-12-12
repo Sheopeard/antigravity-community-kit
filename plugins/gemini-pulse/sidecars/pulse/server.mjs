@@ -9,6 +9,7 @@ import { buildFullTelemetryPayload, normalizeConvParam, saveSettings } from "./t
 const SELF_PATH = fileURLToPath(import.meta.url);
 const SELF_DIR = dirname(SELF_PATH);
 const UI_HTML_PATH = join(SELF_DIR, "ui.html");
+const DEPLETION_JS_PATH = join(SELF_DIR, "pulse-depletion.js");
 const BRAIN_DIR = join(homedir(), ".gemini", "antigravity", "brain");
 const APP_ASSET_DIR = join(homedir(), ".gemini", "antigravity", "custom_theme", "app");
 const OUTFITS_DIR = join(APP_ASSET_DIR, "outfits");
@@ -235,7 +236,9 @@ export function buildTelemetrySignature(payload, compact = false) {
       : [
           payload?.trend7d?.totals?.tokens || 0,
           payload?.trend7d?.totals?.output || 0,
-          payload?.trend7d?.totals?.cacheHitPct || 0
+          payload?.trend7d?.totals?.cacheHitPct || 0,
+          payload?.calendar?.cumulative?.totalTokens || 0,
+          payload?.calendar?.endDate || ""
         ],
     convListSig
   ]);
@@ -257,6 +260,18 @@ export async function handleRequest(req, res, options = {}) {
   if (url.pathname === "/healthz") {
     res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
     res.end("ok");
+    return;
+  }
+
+  if (url.pathname === "/pulse-depletion.js" && req.method === "GET") {
+    try {
+      const code = existsSync(DEPLETION_JS_PATH) ? readFileSync(DEPLETION_JS_PATH, "utf8") : "";
+      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-store" });
+      res.end(code);
+    } catch (err) {
+      res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end(String(err?.message || err));
+    }
     return;
   }
 

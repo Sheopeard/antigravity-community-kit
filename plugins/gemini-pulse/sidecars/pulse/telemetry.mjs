@@ -44,8 +44,59 @@ export function normalizeConvParam(raw) {
 
 const DEFAULT_SETTINGS = {
   capMode: "compact",  // "compact" (512K Antigravity auto-compaction ceiling) | "physical" (1M real model window)
-  themeHint: "auto"    // "auto" | "google" | "claude" | "dark"
+  themeHint: "auto",   // "auto" | "google" | "claude" | "dark"
+  quotaSamples: {}     // { [poolKey]: [{ t: ms, r: remainingPct, resetInSec }] }
 };
+
+const MAX_QUOTA_SAMPLES = 96;
+const QUOTA_SAMPLE_MIN_GAP_MS = 5 * 60 * 1000; // record immediately on pct drop, or every 5 min when steady
+
+function recordQuotaSamples(pools, now) {
+  if (!Array.isArray(pools) || !pools.length) return;
+  const curSettings = loadSettings();
+  const prevMap = curSettings.quotaSamples && typeof curSettings.quotaSamples === "object"
+    ? curSettings.quotaSamples
+    : {};
+  const nextMap = { ...prevMap };
+  let changed = false;
+
+  for (const pool of pools) {
+    if (!pool || !pool.key) continue;
+    const win = pool.windowWeekly && Number.isFinite(pool.windowWeekly.remainingPct)
+      ? pool.windowWeekly
+      : (pool.window5h && Number.isFinite(pool.window5h.remainingPct) ? pool.window5h : null);
+    if (!win) continue;
+
+    const r = Number(win.remainingPct);
+    const resetInSec = Number.isFinite(win.resetInSec) ? Number(win.resetInSec) : null;
+    const rawList = Array.isArray(prevMap[pool.key]) ? prevMap[pool.key] : [];
+    let list = rawList.filter((s) => s && Number.isFinite(Number(s.t)) && Number(s.t) > 0 && Number.isFinite(Number(s.r)));
+
+    if (list.length > 0) {
+      const last = list[list.length - 1];
+      const jumpedUp = r - Number(last.r) > 5;
+      const resetExpanded = resetInSec !== null && Number.isFinite(Number(last.resetInSec)) && (resetInSec - Number(last.resetInSec) > 3600);
+      if (jumpedUp || resetExpanded) {
+        list = [];
+        changed = true;
+      }
+    }
+
+    const last = list.length > 0 ? list[list.length - 1] : null;
+    if (!last || Math.abs(r - Number(last.r)) >= 0.5 || (now - Number(last.t)) >= QUOTA_SAMPLE_MIN_GAP_MS) {
+      list = [...list, { t: now, r, resetInSec }];
+      if (list.length > MAX_QUOTA_SAMPLES) list = list.slice(list.length - MAX_QUOTA_SAMPLES);
+      nextMap[pool.key] = list;
+      changed = true;
+    } else if (changed) {
+      nextMap[pool.key] = list;
+    }
+  }
+
+  if (changed) {
+    saveSettings({ quotaSamples: nextMap });
+  }
+}
 
 export function loadSettings() {
   const { settingsPath } = getTelemetryPaths();
@@ -74,6 +125,7 @@ export function saveSettings(patch) {
 let quotaCache = {
   ts: 0,
   lastTryTs: 0,
+  lastForceTryTs: 0,
   pools: [],
   modelCaps: {},
   account: "",
@@ -303,25 +355,46 @@ async function ensureStaticMeta(force = false) {
   return pendingStaticMeta;
 }
 
-export async function fetchQuotaSnapshot(force = false) {
+const QUOTA_POLL_TTL_MS = 10 * 1000;            // 10s local LS cache poll
+const QUOTA_AUTO_FORCE_TTL_MS = 45 * 1000;      // 45s periodic cloud forceRefresh
+const QUOTA_ACTIVITY_FORCE_GAP_MS = 15 * 1000;  // 15s min cooldown for activity-triggered forceRefresh
+
+let lastSeenActivityKey = "";
+
+export async function fetchQuotaSnapshot(force = false, opts = {}) {
   const now = Date.now();
+  const activityChanged = Boolean(opts && opts.activityChanged);
   if (pendingForcedQuota) return pendingForcedQuota;
   if (pendingQuota && !force) return pendingQuota;
-  if (!force && !quotaCache.error && quotaCache.ts && now - quotaCache.ts < 12000) return { ...quotaCache, stale: false };
-  if (!force && quotaCache.error && now - quotaCache.lastTryTs < 5000) return { ...quotaCache, stale: true };
+
+  const sinceForce = quotaCache.lastForceTryTs ? (now - quotaCache.lastForceTryTs) : Infinity;
+  const dueIdleForce = sinceForce >= QUOTA_AUTO_FORCE_TTL_MS;
+  const dueActivityForce = activityChanged && sinceForce >= QUOTA_ACTIVITY_FORCE_GAP_MS;
+
+  if (!force && !dueIdleForce && !dueActivityForce) {
+    if (!quotaCache.error && quotaCache.ts && now - quotaCache.ts < QUOTA_POLL_TTL_MS) {
+      return { ...quotaCache, stale: false };
+    }
+    if (quotaCache.error && now - quotaCache.lastTryTs < 5000) {
+      return { ...quotaCache, stale: true };
+    }
+  }
   if (force) {
     pendingForcedQuota = (pendingQuota || Promise.resolve()).then(() => loadQuota(true))
       .finally(() => { pendingForcedQuota = null; });
     return pendingForcedQuota;
   }
-  pendingQuota = loadQuota(false).finally(() => { pendingQuota = null; });
+  const useForce = dueIdleForce || dueActivityForce;
+  pendingQuota = loadQuota(useForce).finally(() => { pendingQuota = null; });
   return pendingQuota;
 }
 
 async function loadQuota(force) {
-  quotaCache.lastTryTs = Date.now();
-  // Daily 12s poll only calls lightweight RetrieveUserQuotaSummary (~1.9KB);
-  // GetUserStatus (~72KB) & GetAvailableModels (~330KB) are cached for 1 hour.
+  const tryTs = Date.now();
+  quotaCache.lastTryTs = tryTs;
+  if (force) quotaCache.lastForceTryTs = tryTs;
+  // Lightweight RetrieveUserQuotaSummary (~1.9KB); periodic/activity-triggered forceRefresh
+  // bypasses LS memory cache while GetUserStatus/GetAvailableModels remain cached for 1 hour.
   const [quota, meta] = await Promise.allSettled([
     callLsMethod("RetrieveUserQuotaSummary", { forceRefresh: force }, 5000),
     ensureStaticMeta(false)
@@ -335,6 +408,7 @@ async function loadQuota(force) {
   const pools = readQuotaGroups(summary, now);
   if (pools.length) {
     quotaCache = { ...quotaCache, pools, ts: now, error: null };
+    try { recordQuotaSamples(pools, now); } catch {}
     return { ...quotaCache, stale: false };
   }
   quotaCache.error = quota.status === "rejected" ? "宿主额度接口暂时不可用" : "宿主未返回五小时或每周额度";
@@ -718,15 +792,276 @@ export function parseConversationTranscript(logPath, modelCaps = {}, capMode = "
 // ---------------- 7-Day Multi-Session Trend Aggregator ----------------
 
 let sevenDayCache = { ts: 0, brainDir: "", days: [], models: [], totals: { tokens: 0, output: 0, cacheHitPct: 0 } };
+let calendarCache = { ts: 0, brainDir: "", data: null };
 const perFileDayMemo = new Map();
 
 export function resetTelemetryCaches() {
   transcriptMemo.clear();
   perFileDayMemo.clear();
   sevenDayCache = { ts: 0, brainDir: "", days: [], models: [], totals: { tokens: 0, output: 0, cacheHitPct: 0 } };
+  calendarCache = { ts: 0, brainDir: "", data: null };
   staticOverheadCache = { ts: 0, key: "", rulesTokens: 1200, skillsTokens: 2400, mcpTokens: 2800 };
   quotaCache = { ts: 0, lastTryTs: 0, pools: [], modelCaps: {}, account: "", error: null };
   staticMetaCache = { ts: 0, lastTryTs: 0, modelCaps: {}, account: "" };
+}
+
+function toLocalDateKey(dt) {
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+}
+
+function readTranscriptDayRecords(lp, st, now) {
+  let fileRecords = perFileDayMemo.get(lp);
+  const isHot = Math.abs(now - st.mtimeMs) < 2500;
+  if (isHot || !fileRecords || fileRecords.mtimeMs !== st.mtimeMs || fileRecords.ctimeMs !== st.ctimeMs || fileRecords.size !== st.size) {
+    const recs = [];
+    try {
+      const txt = readFileSync(lp, "utf8");
+      for (const line of txt.split(/\r?\n/)) {
+        if (!line.includes("PLANNER_RESPONSE")) continue;
+        const ev = JSON.parse(line);
+        if (ev.type !== "PLANNER_RESPONSE") continue;
+        const ms = parseIsoMs(ev.created_at) || st.mtimeMs;
+        const dk = toLocalDateKey(new Date(ms));
+        recs.push({
+          dk,
+          model: String(ev.model || "unknown"),
+          inTok: Number(ev.input_tokens || 0),
+          cacheTok: Number(ev.cache_read_tokens || 0),
+          outTok: Number(ev.output_tokens || 0)
+        });
+      }
+    } catch {}
+    fileRecords = { mtimeMs: st.mtimeMs, ctimeMs: st.ctimeMs, size: st.size, recs };
+    perFileDayMemo.set(lp, fileRecords);
+  }
+  return fileRecords.recs;
+}
+
+function computeQuantileThresholds(nonZeroValues) {
+  if (!nonZeroValues.length) return [1, 2, 3];
+  const sorted = [...nonZeroValues].sort((a, b) => a - b);
+  const pick = (q) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor((sorted.length - 1) * q)))];
+  return [pick(0.25), pick(0.55), pick(0.82)];
+}
+
+function scoreHeatLevel(val, thresholds) {
+  if (!val || val <= 0) return 0;
+  if (val <= thresholds[0]) return 1;
+  if (val <= thresholds[1]) return 2;
+  if (val <= thresholds[2]) return 3;
+  return 4;
+}
+
+export function buildCalendarHistory(weeksCount = 14) {
+  const { brainDir } = getTelemetryPaths();
+  const now = Date.now();
+  if (calendarCache.brainDir === brainDir && calendarCache.data && now - calendarCache.ts < 30000) {
+    return calendarCache.data;
+  }
+
+  const allDayMap = new Map();
+  if (existsSync(brainDir)) {
+    try {
+      for (const ent of readdirSync(brainDir, { withFileTypes: true })) {
+        if (!ent.isDirectory()) continue;
+        const lp = join(brainDir, ent.name, ".system_generated", "logs", "transcript.jsonl");
+        if (!existsSync(lp)) continue;
+        let st;
+        try { st = statSync(lp); } catch { continue; }
+        const recs = readTranscriptDayRecords(lp, st, now);
+        for (const r of recs) {
+          let b = allDayMap.get(r.dk);
+          if (!b) {
+            b = { date: r.dk, input: 0, cache: 0, output: 0, total: 0 };
+            allDayMap.set(r.dk, b);
+          }
+          const tot = r.inTok + r.cacheTok + r.outTok;
+          b.input += r.inTok;
+          b.cache += r.cacheTok;
+          b.output += r.outTok;
+          b.total += tot;
+        }
+      }
+    } catch {}
+  }
+
+  const today = new Date(now);
+  const todayMid = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const todayKey = toLocalDateKey(todayMid);
+  // Monday = 0 .. Sunday = 6
+  const todayDow = (todayMid.getDay() + 6) % 7;
+  const currentWeekMon = new Date(todayMid.getTime() - todayDow * 86400000);
+  const startMon = new Date(currentWeekMon.getTime() - (weeksCount - 1) * 7 * 86400000);
+
+  const nonZeroTotals = [];
+  for (const b of allDayMap.values()) {
+    if (b.total > 0) nonZeroTotals.push(b.total);
+  }
+  const dayThresholds = computeQuantileThresholds(nonZeroTotals);
+
+  const cells = [];
+  const weeks = [];
+  for (let w = 0; w < weeksCount; w++) {
+    const wStartDt = new Date(startMon.getTime() + w * 7 * 86400000);
+    const wEndDt = new Date(wStartDt.getTime() + 6 * 86400000);
+    let wTotal = 0;
+    let wOutput = 0;
+    let wInput = 0;
+    let wCache = 0;
+    let wActive = 0;
+
+    for (let d = 0; d < 7; d++) {
+      const dt = new Date(wStartDt.getTime() + d * 86400000);
+      const dk = toLocalDateKey(dt);
+      const isFuture = dt.getTime() > todayMid.getTime();
+      const b = (!isFuture && allDayMap.get(dk)) || { input: 0, cache: 0, output: 0, total: 0 };
+      const prompt = b.input + b.cache;
+      const cacheHitPct = prompt > 0 ? Number(((b.cache / prompt) * 100).toFixed(1)) : 0;
+      if (!isFuture && b.total > 0) wActive += 1;
+      wTotal += b.total;
+      wOutput += b.output;
+      wInput += b.input;
+      wCache += b.cache;
+
+      cells.push({
+        date: dk,
+        month: dt.getMonth() + 1,
+        day: dt.getDate(),
+        dow: d,
+        weekIdx: w,
+        total: b.total,
+        input: b.input,
+        cache: b.cache,
+        output: b.output,
+        cacheHitPct,
+        level: isFuture ? 0 : scoreHeatLevel(b.total, dayThresholds),
+        isToday: dk === todayKey,
+        future: isFuture
+      });
+    }
+
+    const wPrompt = wInput + wCache;
+    weeks.push({
+      start: toLocalDateKey(wStartDt),
+      end: toLocalDateKey(wEndDt.getTime() > todayMid.getTime() ? todayMid : wEndDt),
+      label: `${wStartDt.getMonth() + 1}/${wStartDt.getDate()}`,
+      total: wTotal,
+      output: wOutput,
+      cacheHitPct: wPrompt > 0 ? Number(((wCache / wPrompt) * 100).toFixed(1)) : 0,
+      activeDays: wActive,
+      level: 0
+    });
+  }
+
+  const weekThresholds = computeQuantileThresholds(weeks.filter((x) => x.total > 0).map((x) => x.total));
+  for (const w of weeks) {
+    w.level = scoreHeatLevel(w.total, weekThresholds);
+  }
+
+  // All-time cumulative stats & growth series
+  const activeDates = [...allDayMap.values()]
+    .filter((x) => x.total > 0)
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  let totalTokens = 0;
+  let totalOutput = 0;
+  let totalInput = 0;
+  let totalCache = 0;
+  let peakDay = null;
+  for (const d of activeDates) {
+    totalTokens += d.total;
+    totalOutput += d.output;
+    totalInput += d.input;
+    totalCache += d.cache;
+    if (!peakDay || d.total > peakDay.total) {
+      peakDay = { date: d.date, total: d.total };
+    }
+  }
+
+  // Compute longest streak & current streak across all active dates
+  let longestStreak = 0;
+  let runStreak = 0;
+  let prevMs = null;
+  for (const d of activeDates) {
+    const [yy, mm, dd] = d.date.split("-").map(Number);
+    const ms = new Date(yy, mm - 1, dd).getTime();
+    if (prevMs !== null && Math.round((ms - prevMs) / 86400000) === 1) {
+      runStreak += 1;
+    } else {
+      runStreak = 1;
+    }
+    if (runStreak > longestStreak) longestStreak = runStreak;
+    prevMs = ms;
+  }
+
+  let currentStreak = 0;
+  let cursorMs = todayMid.getTime();
+  // Allow streak to continue if user hasn't sent a message today yet but was active yesterday
+  if (!allDayMap.get(todayKey)?.total) {
+    cursorMs -= 86400000;
+  }
+  while (true) {
+    const ck = toLocalDateKey(new Date(cursorMs));
+    if (allDayMap.get(ck)?.total > 0) {
+      currentStreak += 1;
+      cursorMs -= 86400000;
+    } else {
+      break;
+    }
+  }
+
+  // Build daily cumulative curve from first active date to today
+  const series = [];
+  let firstDate = activeDates.length ? activeDates[0].date : todayKey;
+  let totalDaysSpan = 1;
+  if (activeDates.length) {
+    const [fy, fm, fd] = firstDate.split("-").map(Number);
+    const firstMs = new Date(fy, fm - 1, fd).getTime();
+    const span = Math.max(1, Math.round((todayMid.getTime() - firstMs) / 86400000) + 1);
+    totalDaysSpan = span;
+    let running = 0;
+    const rawSeries = [];
+    for (let i = 0; i < span; i++) {
+      const dt = new Date(firstMs + i * 86400000);
+      const dk = toLocalDateKey(dt);
+      const daily = allDayMap.get(dk)?.total || 0;
+      running += daily;
+      rawSeries.push({ date: dk, label: `${dt.getMonth() + 1}/${dt.getDate()}`, daily, cum: running });
+    }
+    // Downsample cleanly if history exceeds 90 days while keeping start/end points exact
+    if (rawSeries.length <= 90) {
+      series.push(...rawSeries);
+    } else {
+      const step = (rawSeries.length - 1) / 89;
+      for (let i = 0; i < 90; i++) {
+        series.push(rawSeries[Math.round(i * step)]);
+      }
+    }
+  }
+
+  const allPrompt = totalInput + totalCache;
+  const data = {
+    weeksCount,
+    startDate: toLocalDateKey(startMon),
+    endDate: todayKey,
+    cells,
+    weeks,
+    cumulative: {
+      totalTokens,
+      totalOutput,
+      totalCache,
+      cacheHitPct: allPrompt > 0 ? Number(((totalCache / allPrompt) * 100).toFixed(1)) : 0,
+      activeDays: activeDates.length,
+      totalDaysSpan,
+      currentStreak,
+      longestStreak,
+      peakDay,
+      firstDate,
+      series
+    }
+  };
+  calendarCache = { ts: now, brainDir, data };
+  return data;
 }
 
 export function buildSevenDayTrend() {
@@ -879,8 +1214,19 @@ export async function buildFullTelemetryPayload({ convId = "auto", forceQuota = 
   }
 
   const activeConversationId = target ? target.id : null;
+  if (activeConversationId && fullMetrics && Number(fullMetrics.steps) > 0) {
+    const nextActivityKey = `${activeConversationId}|${fullMetrics.steps}|${fullMetrics.cumulativeTokens || 0}`;
+    if (lastSeenActivityKey && nextActivityKey !== lastSeenActivityKey && !forceQuota) {
+      void fetchQuotaSnapshot(false, { activityChanged: true });
+    }
+    lastSeenActivityKey = nextActivityKey;
+  }
   const activeTitle = (target && target.title) || parsedMetrics?.titlePreview || "";
   const activePool = activeQuotaPool(quota.pools, [fullMetrics?.activeModelLabel, fullMetrics?.activeModel].filter(Boolean).join(" "));
+  const latestSettings = loadSettings();
+  const samplesByPool = latestSettings.quotaSamples && typeof latestSettings.quotaSamples === "object"
+    ? latestSettings.quotaSamples
+    : {};
 
   if (compact) {
     let metrics = null;
@@ -893,10 +1239,11 @@ export async function buildFullTelemetryPayload({ convId = "auto", forceQuota = 
       conversationState,
       activeConversationId,
       activeTitle,
-      settings,
+      settings: latestSettings,
       quota: {
         pools: quota.pools,
         activePool,
+        samplesByPool,
         account: quota.account,
         stale: quota.stale,
         error: quota.error,
@@ -907,6 +1254,7 @@ export async function buildFullTelemetryPayload({ convId = "auto", forceQuota = 
   }
 
   const trend7d = buildSevenDayTrend();
+  const calendar = buildCalendarHistory(14);
 
   return {
     requestedConv: parsedConv.convId,
@@ -920,16 +1268,18 @@ export async function buildFullTelemetryPayload({ convId = "auto", forceQuota = 
       mtimeMs: c.mtimeMs,
       size: c.size
     })),
-    settings,
+    settings: latestSettings,
     quota: {
       pools: quota.pools,
       activePool,
+      samplesByPool,
       account: quota.account,
       stale: quota.stale,
       error: quota.error,
       fetchedAt: quota.ts ? new Date(quota.ts).toISOString() : null
     },
     metrics: fullMetrics,
-    trend7d
+    trend7d,
+    calendar
   };
 }

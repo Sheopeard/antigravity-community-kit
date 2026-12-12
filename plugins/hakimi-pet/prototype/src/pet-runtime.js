@@ -12,6 +12,28 @@ const { PetActionDispatcher } = require('./actions');
 const PET_SIZES = Object.freeze([75, 90, 100, 115, 130, 150]);
 const RENDER_MODES = Object.freeze(['four-state-3d']);
 
+const AMBIENT_CHATTER = Object.freeze({
+  think: Object.freeze([
+    '\u5bb9\u6211\u60f3\u60f3\u2026',
+    '\u7406\u4e00\u7406\u601d\u8def\u2026',
+    '\u7ffb\u7ffb\u4e0a\u4e0b\u6587\u2026',
+    '\u63a8\u6f14\u65b9\u6848\u4e2d\u2026',
+    '\u7422\u78e8\u4e00\u4e0b\u7ec6\u8282\u2026',
+  ]),
+  type: Object.freeze([
+    '\u6572\u4ee3\u7801\u4e2d\u2026',
+    '\u6b63\u5728\u52a8\u624b\u5904\u7406\u2026',
+    '\u5494\u54d2\u5494\u54d2\u5e72\u6d3b\u4e2d\u2026',
+    '\u5199\u597d\u5c31\u7ed9\u4f60\u770b\u2026',
+    '\u8dd1\u4e00\u4e0b\u9a8c\u8bc1\u2026',
+  ]),
+  done: Object.freeze([
+    '\u641e\u5b9a\u5566\uff0c\u53cc\u51fb\u56de\u6765\u770b',
+    '\u5927\u529f\u544a\u6210\uff01',
+    '\u5e72\u5b8c\u6536\u5de5~',
+  ]),
+});
+
 function scaleGeometry(base, percent) {
   const factor = percent / 100;
   return Object.fromEntries(Object.entries(base).map(([key, value]) => [key,
@@ -43,10 +65,13 @@ class PetRuntimeCoordinator {
       typeof options.emitGazeUpdate === 'function' ? options.emitGazeUpdate : () => {};
     this.isHostConnected =
       typeof options.isHostConnected === 'function' ? options.isHostConnected : () => true;
+    this.onFocusHost =
+      typeof options.onFocusHost === 'function' ? options.onFocusHost : null;
     this.cursorPollIntervalMs = options.cursorPollIntervalMs || 16;
     this.gazePollIntervalMs = options.gazePollIntervalMs || 33;
     this.noticeDurationMs = options.noticeDurationMs || 2600;
     this.liftCloudDurationMs = options.liftCloudDurationMs || 250;
+    this.doubleClickWindowMs = options.doubleClickWindowMs || 450;
     this.now = typeof options.now === 'function' ? options.now : () => Date.now();
 
     this.assetBundle = options.assetBundle || loadArtAssets(options.assetsDir || null);
@@ -59,6 +84,10 @@ class PetRuntimeCoordinator {
     this.hoverTimer = null;
     this.reactionTimer = null;
     this.noticeTimer = null;
+    this.ambientTimer = null;
+    this.ambientLastText = '';
+    this.noticeIsAmbient = false;
+    this.lastShortPressAt = 0;
     this.liftCloudTimer = null;
     this.liftCloudEndsAt = null;
     this.menuOpen = false;
@@ -233,7 +262,7 @@ class PetRuntimeCoordinator {
       renderMode: this.renderMode,
       postureClips: this.sm.manifest.sourceMeta?.postureClips,
       reaction: reactionState,
-      quotaHover: this.quotaHover ? this.quotaHover.getState() : null,
+      quotaHover: null,
       capabilities: this.actions ? this.actions.getCapabilities() : null,
       assets: this.getAssetStatus(),
       notice: activeNotice,
@@ -248,24 +277,27 @@ class PetRuntimeCoordinator {
     }
   }
 
-  setNotice(text, status = 'info', durationMs = this.noticeDurationMs) {
+  setNotice(text, status = 'info', durationMs = this.noticeDurationMs, options = {}) {
     if (this.noticeTimer) {
       clearTimeout(this.noticeTimer);
       this.noticeTimer = null;
     }
     if (!text) {
       this.lastNotice = null;
+      this.noticeIsAmbient = false;
       this.pushSnapshotToRenderer();
       return null;
     }
     const nowMs = this.now();
     const expiresAt = durationMs > 0 ? nowMs + durationMs : null;
+    this.noticeIsAmbient = Boolean(options && options.ambient);
     this.lastNotice = { text, status, at: nowMs, expiresAt };
     if (durationMs > 0) {
       this.noticeTimer = setTimeout(() => {
         this.noticeTimer = null;
         if (!this.disposed) {
           this.lastNotice = null;
+          this.noticeIsAmbient = false;
           this.pushSnapshotToRenderer();
         }
       }, durationMs);
@@ -276,6 +308,76 @@ class PetRuntimeCoordinator {
     this.emitActionNotice({ ...this.lastNotice });
     this.pushSnapshotToRenderer();
     return this.lastNotice;
+  }
+
+  pickAmbientPhrase(stateKey) {
+    const pool = AMBIENT_CHATTER[stateKey];
+    if (!Array.isArray(pool) || pool.length === 0) return '';
+    if (pool.length === 1) return pool[0];
+    let pick = pool[Math.floor(Math.random() * pool.length)];
+    if (pick === this.ambientLastText) {
+      pick = pool[(pool.indexOf(pick) + 1) % pool.length];
+    }
+    this.ambientLastText = pick;
+    return pick;
+  }
+
+  clearAmbientChatter(clearVisible = false) {
+    if (this.ambientTimer) {
+      clearTimeout(this.ambientTimer);
+      this.ambientTimer = null;
+    }
+    if (clearVisible && this.noticeIsAmbient && this.lastNotice) {
+      this.setNotice(null);
+    }
+  }
+
+  scheduleAmbientChatter(initial = false) {
+    this.clearAmbientChatter(false);
+    if (this.disposed) return;
+    const st = this.sm.state;
+    if (this.sm.phase !== 'desktop' || (st !== 'think' && st !== 'type') || this.menuOpen) {
+      return;
+    }
+    const delayMs = initial
+      ? (st === 'think' ? 1600 : 1400)
+      : (7500 + Math.floor(Math.random() * 4500));
+    this.ambientTimer = setTimeout(() => {
+      this.ambientTimer = null;
+      if (this.disposed) return;
+      const curState = this.sm.state;
+      if (this.sm.phase !== 'desktop' || (curState !== 'think' && curState !== 'type') || this.menuOpen) {
+        return;
+      }
+      const nowMs = this.now();
+      const hasPriorityNotice = Boolean(
+        this.lastNotice &&
+        !this.noticeIsAmbient &&
+        (this.lastNotice.expiresAt === null || nowMs < this.lastNotice.expiresAt)
+      );
+      if (!hasPriorityNotice) {
+        const phrase = this.pickAmbientPhrase(curState);
+        if (phrase) {
+          this.setNotice(phrase, curState, 2500, { ambient: true });
+        }
+      }
+      this.scheduleAmbientChatter(false);
+    }, delayMs);
+    if (typeof this.ambientTimer.unref === 'function') {
+      this.ambientTimer.unref();
+    }
+  }
+
+  focusHostWindow(options = {}) {
+    if (!this.onFocusHost || this.disposed) {
+      return { ok: false, action: 'unavailable' };
+    }
+    try {
+      const res = this.onFocusHost(options) || { ok: true };
+      return res;
+    } catch (err) {
+      return { ok: false, error: String((err && err.message) || err) };
+    }
   }
 
   setSoundEnabled(enabled) {
@@ -379,11 +481,20 @@ class PetRuntimeCoordinator {
       if (msg.phase === 'return' || msg.phase === 'dock') {
         this.reactions.cancel('host-return');
         this.quotaHover.hide('host-return');
+        this.clearAmbientChatter(true);
       } else if (msg.state && !NON_BUSY_STATES.includes(msg.state)) {
         this.reactions.cancel('host-busy-state');
       }
+      if (this.sm.phase === 'desktop' && (this.sm.state === 'think' || this.sm.state === 'type')) {
+        if (prevState !== this.sm.state || !this.ambientTimer) {
+          this.scheduleAmbientChatter(prevState !== this.sm.state);
+        }
+      } else {
+        this.clearAmbientChatter(true);
+      }
       if (msg.state === 'done' && prevState !== 'done' && this.sm.phase === 'desktop') {
-        this.setNotice('大功告成！', 'ok', 2400);
+        const doneText = this.pickAmbientPhrase('done') || '大功告成！';
+        this.setNotice(doneText, 'ok', 3200);
         this.playAudio('doneYay', 'state-done');
       }
     }
@@ -446,6 +557,10 @@ class PetRuntimeCoordinator {
     let audioResult = null;
 
     if (res.accepted && res.shortPress && res.originPhase === 'desktop') {
+      const nowMs = this.now();
+      const isDoubleTap = this.lastShortPressAt > 0 && (nowMs - this.lastShortPressAt) <= this.doubleClickWindowMs;
+      this.lastShortPressAt = nowMs;
+
       reactionResult = this.reactions.triggerShortPress({
         phase: this.sm.phase,
         state: this.sm.state,
@@ -471,6 +586,9 @@ class PetRuntimeCoordinator {
             reason: `reaction:${reactionResult.groupKey}`,
           })
         );
+      }
+      if (isDoubleTap) {
+        this.focusHostWindow({ mode: 'show', reason: 'double-click' });
       }
     }
 
@@ -513,9 +631,6 @@ class PetRuntimeCoordinator {
     if (this.clickThrough) {
       clickThroughChanged = this.clickThrough.setPointerOverOpaque(opaque);
     }
-    const eligible = this.sm.phase === 'desktop' && !this.menuOpen;
-    const hoverRes = this.quotaHover.setHovering(opaque, { eligible });
-    this.scheduleHoverTick(hoverRes.showAt);
     return clickThroughChanged;
   }
 
@@ -524,8 +639,14 @@ class PetRuntimeCoordinator {
     if (this.menuOpen) {
       this.clearHoverTimer();
       this.quotaHover.hide('context-menu');
-    } else if (!this.idleActivityKey && !this.idleActivityTimer) {
-      this.scheduleIdleActivity();
+      this.clearAmbientChatter(false);
+    } else {
+      if (this.sm.phase === 'desktop' && (this.sm.state === 'think' || this.sm.state === 'type')) {
+        this.scheduleAmbientChatter(false);
+      }
+      if (!this.idleActivityKey && !this.idleActivityTimer) {
+        this.scheduleIdleActivity();
+      }
     }
   }
 
@@ -560,6 +681,9 @@ class PetRuntimeCoordinator {
 
   async executeAction(actionId) {
     this.setMenuOpen(false);
+    if (actionId === 'new-chat') {
+      this.focusHostWindow({ mode: 'show', reason: 'new-chat' });
+    }
     const result = await this.actions.execute(actionId);
     if (result && result.visibleMessage) {
       this.setNotice(result.visibleMessage, result.ok ? 'ok' : result.status || 'warning');
@@ -903,6 +1027,7 @@ class PetRuntimeCoordinator {
     this.clearHoverTimer();
     this.clearReactionTimer();
     this.clearIdleActivityTimer();
+    this.clearAmbientChatter(false);
     if (this.transitionTimer) {
       clearTimeout(this.transitionTimer);
       this.transitionTimer = null;

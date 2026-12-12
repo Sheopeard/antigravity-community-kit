@@ -14,9 +14,6 @@
   const petCanvas = document.getElementById('pet-3d-canvas');
   const svg = document.getElementById('placeholder-svg');
   const stateBadgeText = document.getElementById('state-badge-text');
-  const quotaTooltip = document.getElementById('quota-tooltip');
-  const quotaLine1 = document.getElementById('quota-line-1');
-  const quotaLine2 = document.getElementById('quota-line-2');
   const actionNotice = document.getElementById('action-notice');
   const actionNoticeText = document.getElementById('action-notice-text') || actionNotice;
   const hud = document.getElementById('hud');
@@ -156,31 +153,31 @@
     return false;
   }
 
-  function renderQuotaTooltip(quotaHover, phase) {
-    if (!quotaHover || !quotaHover.visible || phase !== 'desktop') {
-      quotaTooltip.classList.add('hidden');
-      return;
-    }
-    const lines = Array.isArray(quotaHover.lines) ? quotaHover.lines : [];
-    quotaLine1.textContent = lines[0] || '';
-    quotaLine2.textContent = lines[1] || '';
-    quotaTooltip.classList.remove('hidden');
-  }
+  let lastNoticeKey = '';
 
   function renderActionNotice(notice) {
     if (!notice || !notice.text) {
+      lastNoticeKey = '';
       actionNotice.classList.add('hidden');
       actionNoticeText.textContent = '';
       return;
     }
+    const tone = String(notice.status || 'info');
+    const nextKey = tone + '|' + notice.text;
+    actionNotice.setAttribute('data-tone', tone);
     actionNoticeText.textContent = notice.text;
+    if (nextKey !== lastNoticeKey) {
+      lastNoticeKey = nextKey;
+      actionNotice.classList.add('hidden');
+      void actionNotice.offsetWidth;
+    }
     actionNotice.classList.remove('hidden');
   }
 
   function applySnapshot(snapshot) {
     if (!snapshot) return;
     currentSnapshot = snapshot;
-    const { phase, state, dockSnapCandidate, reaction, quotaHover, notice } = snapshot;
+    const { phase, state, dockSnapCandidate, reaction, notice } = snapshot;
 
     if (phase === 'dock') {
       dragging = false;
@@ -195,7 +192,6 @@
       }
       petCanvas.classList.add('hidden');
       svg.classList.add('hidden');
-      renderQuotaTooltip(null, phase);
       renderActionNotice(null);
       if (audioEl) {
         try {
@@ -217,7 +213,6 @@
     hud.textContent = hudParts.join(' ');
     stateBadgeText.textContent = String(activeReaction || state || 'idle').toUpperCase();
 
-    renderQuotaTooltip(quotaHover, phase);
     renderActionNotice(notice);
 
     if (ensureEngineLoaded()) {
@@ -284,6 +279,15 @@
   });
 
   window.addEventListener('pointerdown', (event) => {
+    if (event.button === 1) {
+      if (isOpaquePoint(event.clientX, event.clientY)) {
+        event.preventDefault();
+        if (typeof bridge.focusHost === 'function') {
+          bridge.focusHost({ mode: 'toggle', reason: 'middle-click' });
+        }
+      }
+      return;
+    }
     if (event.button !== 0) {
       if (dragging) {
         dragging = false;
