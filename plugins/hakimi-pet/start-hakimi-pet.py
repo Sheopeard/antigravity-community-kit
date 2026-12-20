@@ -32,7 +32,6 @@ def find_electron_exe() -> pathlib.Path | None:
         HERE / "electron" / "electron.exe",
         HOME / ".gemini" / "antigravity" / "custom_theme" / "hakimi_pet" / "electron" / "electron.exe",
         HERE.parents[2] / "hakimi-electron" / "node_modules" / "electron" / "dist" / "electron.exe",
-        pathlib.Path(r"C:\Users\ASUS\Documents\Codex\2026-12-01\new-chat-2\work\hakimi-electron\node_modules\electron\dist\electron.exe"),
     ]
     for cand in candidates:
         if cand.is_file():

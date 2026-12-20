@@ -1,8 +1,8 @@
 {
-  "version": "3.4.0",
-  "tag": "v3.4.0",
-  "title": "v3.4.0",
+  "version": "3.5.0",
+  "tag": "v3.5.0",
+  "title": "v3.5.0",
   "channel": "stable",
-  "zip_url": "https://github.com/yuhaojie217/antigravity-community-kit/releases/download/v3.4.0/antigravity-community-kit-v3.4.0.zip",
-  "sha256": "d800f68a52de962cdd70cb2bee3b1ede7595c54f8bb4a467a0a20ff59869a320"
+  "zip_url": "https://github.com/yuhaojie217/antigravity-community-kit/releases/download/v3.5.0/antigravity-community-kit-v3.5.0.zip",
+  "sha256": "d8e4e5a72404200b1a9751e1a7451ae6697d3663e54a7d97263b5d13b15e8ca1"
 }
