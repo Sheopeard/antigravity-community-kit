@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import { homedir } from "node:os";
 import { basename, dirname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildFullTelemetryPayload, normalizeConvParam, saveSettings } from "./telemetry.mjs";
+import { buildCalendarHistory, buildSevenDayTrend, buildFullTelemetryPayload, normalizeConvParam, saveSettings } from "./telemetry.mjs";
 
 const SELF_PATH = fileURLToPath(import.meta.url);
 const SELF_DIR = dirname(SELF_PATH);
@@ -432,7 +432,19 @@ export async function handleRequest(req, res, options = {}) {
 
   // Serve UI HTML fresh from disk for zero-restart UI iteration
   try {
-    const html = existsSync(UI_HTML_PATH) ? readFileSync(UI_HTML_PATH, "utf8") : "<h1>UI missing</h1>";
+    let html = existsSync(UI_HTML_PATH) ? readFileSync(UI_HTML_PATH, "utf8") : "<h1>UI missing</h1>";
+    res.removeHeader("Access-Control-Allow-Origin");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    // First paint reads only local aggregates, never the live session or quota RPC.
+    // Don't cache rendered HTML across app sessions/accounts or persist extra data.
+    const marker = '<script type="application/json" id="pulseBoot">{}</script>';
+    if (req.method === "GET" && url.pathname === "/" && html.includes(marker)) {
+      try {
+        const local = JSON.stringify({ calendar: buildCalendarHistory(14), trend7d: buildSevenDayTrend() })
+          .replace(/</g, "\\u003c");
+        html = html.replace(marker, () => '<script type="application/json" id="pulseBoot">' + local + '</script>');
+      } catch {}
+    }
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
     res.end(html);
   } catch (err) {

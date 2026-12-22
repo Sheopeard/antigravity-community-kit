@@ -1,8 +1,8 @@
 {
   "name": "theme-canvas",
   "displayName": "Theme Canvas · 主题与汉化管理",
-  "version": "2.0.0",
-  "description": "Antigravity 六主题隔离皮肤（谷歌本系 / 星云紫 / 浮世绘·神奈川 / 包豪斯 / Claude 暖纸陶土 / 赛博朋克·边缘行者）与增量汉化维护技能，支持一键检查、防升级重注与无损还原。",
+  "version": "3.5.0",
+  "description": "Antigravity 六主题（谷歌、星云、浮世绘、Muse、GPT、Gemini）与增量汉化维护工具。",
   "author": {
     "name": "Antigravity Community"
   },

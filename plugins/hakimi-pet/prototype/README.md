@@ -83,7 +83,7 @@ git diff --check
 本原型仓库不附带 `node_modules`。在已安装官方 `electron`（如在本目录临时 `npm install --no-save electron` 或使用本机独立 Electron 可执行文件）后，在 `plugins/hakimi-pet/prototype` 目录运行：
 
 ```powershell
-npx electron . --assets "C:/Users/ASUS/Documents/Codex/2026-12-01/new-chat-2/outputs/哈基米桌宠素材-v1"
+npx electron . --assets "../assets"
 ```
 
 也可指定外部宿主本地命名管道与可选只读本地 Pulse 接口以 Sidecar 模式运行：

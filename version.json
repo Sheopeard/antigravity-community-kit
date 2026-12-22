@@ -1,6 +1,8 @@
 {
-  "version": "3.3.1",
-  "tag": "v3.3.1",
-  "title": "v3.3.1: Fix Background Zombie Process on Exit When Tray / Run-in-Background Is Disabled",
-  "channel": "stable"
+  "version": "3.5.0",
+  "tag": "v3.5.0",
+  "title": "v3.5.0",
+  "channel": "stable",
+  "zip_url": "https://github.com/yuhaojie217/antigravity-community-kit/releases/download/v3.5.0/antigravity-community-kit-v3.5.0.zip",
+  "sha256": "d8e4e5a72404200b1a9751e1a7451ae6697d3663e54a7d97263b5d13b15e8ca1"
 }

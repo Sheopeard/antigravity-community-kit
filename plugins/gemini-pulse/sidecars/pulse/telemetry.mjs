@@ -84,7 +84,7 @@ function recordQuotaSamples(pools, now) {
 
     const last = list.length > 0 ? list[list.length - 1] : null;
     if (!last || Math.abs(r - Number(last.r)) >= 0.5 || (now - Number(last.t)) >= QUOTA_SAMPLE_MIN_GAP_MS) {
-      list = [...list, { t: now, r, resetInSec }];
+      list = [...list, { t: now, r, resetInSec, window: win === pool.windowWeekly ? "weekly" : "5h" }];
       if (list.length > MAX_QUOTA_SAMPLES) list = list.slice(list.length - MAX_QUOTA_SAMPLES);
       nextMap[pool.key] = list;
       changed = true;
@@ -791,6 +791,34 @@ export function parseConversationTranscript(logPath, modelCaps = {}, capMode = "
 
 // ---------------- 7-Day Multi-Session Trend Aggregator ----------------
 
+// Public standard token rates, checked 2026-12-16. This is not Google AI billing.
+const PULSE_STANDARD_RATES = new Map([
+  ["gemini-4-neon", [3,.15,15]],
+  ["gemini-4-hydrogen", [1.5,.075,7.5]],
+  ["gemini-4-carbon", [4,.2,20]],
+  ["claude-opus-5-5", [4,.2,20]]
+]);
+function getPulseRate(id) {
+  const model = String(id||"").trim().toLowerCase();
+  if (PULSE_STANDARD_RATES.has(model)) return PULSE_STANDARD_RATES.get(model);
+  // Sidecar emits these known reasoning-effort suffixes; do not remove tiered/fast/preview aliases.
+  const m = /^(gemini-4-(?:neon|hydrogen|carbon)|claude-opus-5-5)-(?:minimal|low|medium|high|xhigh|max)$/.exec(model);
+  return m ? PULSE_STANDARD_RATES.get(m[1]) : null;
+}
+function newCostWindow() {
+  return {usd:0, observedTokens:0, pricedTokens:0, pricedSteps:0, unpricedModelSteps:0, missingFieldsSteps:0};
+}
+function addCost(to, r) {
+  to.observedTokens += r.inTok + r.cacheTok + r.outTok;
+  if (r.model === "unknown" || !getPulseRate(r.model)) { to.unpricedModelSteps++; return; }
+  if (!r.hasBillableFields) { to.missingFieldsSteps++; return; }
+  const [input,cacheRead,output] = getPulseRate(r.model);
+  to.pricedTokens += r.inTok+r.cacheTok+r.outTok;
+  to.pricedSteps++;
+  to.usd += (r.inTok*input+r.cacheTok*cacheRead+r.outTok*output)/1000000;
+}
+
+
 let sevenDayCache = { ts: 0, brainDir: "", days: [], models: [], totals: { tokens: 0, output: 0, cacheHitPct: 0 } };
 let calendarCache = { ts: 0, brainDir: "", data: null };
 const perFileDayMemo = new Map();
@@ -811,23 +839,23 @@ function toLocalDateKey(dt) {
 
 function readTranscriptDayRecords(lp, st, now) {
   let fileRecords = perFileDayMemo.get(lp);
-  const isHot = Math.abs(now - st.mtimeMs) < 2500;
-  if (isHot || !fileRecords || fileRecords.mtimeMs !== st.mtimeMs || fileRecords.ctimeMs !== st.ctimeMs || fileRecords.size !== st.size) {
+  if (!fileRecords || fileRecords.mtimeMs !== st.mtimeMs || fileRecords.ctimeMs !== st.ctimeMs || fileRecords.size !== st.size) {
     const recs = [];
     try {
       const txt = readFileSync(lp, "utf8");
       for (const line of txt.split(/\r?\n/)) {
         if (!line.includes("PLANNER_RESPONSE")) continue;
-        const ev = JSON.parse(line);
+        let ev; try { ev = JSON.parse(line); } catch { continue; }
         if (ev.type !== "PLANNER_RESPONSE") continue;
         const ms = parseIsoMs(ev.created_at) || st.mtimeMs;
         const dk = toLocalDateKey(new Date(ms));
+        const tok = v => (typeof v === "number" && Number.isSafeInteger(v) && v >= 0) ? v : null;
+        const inTok=tok(ev.input_tokens), cacheTok=tok(ev.cache_read_tokens), outTok=tok(ev.output_tokens);
         recs.push({
           dk,
           model: String(ev.model || "unknown"),
-          inTok: Number(ev.input_tokens || 0),
-          cacheTok: Number(ev.cache_read_tokens || 0),
-          outTok: Number(ev.output_tokens || 0)
+          inTok: inTok ?? 0, cacheTok: cacheTok ?? 0, outTok: outTok ?? 0,
+          hasBillableFields: inTok !== null && cacheTok !== null && outTok !== null
         });
       }
     } catch {}
@@ -855,11 +883,18 @@ function scoreHeatLevel(val, thresholds) {
 export function buildCalendarHistory(weeksCount = 14) {
   const { brainDir } = getTelemetryPaths();
   const now = Date.now();
-  if (calendarCache.brainDir === brainDir && calendarCache.data && now - calendarCache.ts < 30000) {
+  if (calendarCache.brainDir === brainDir && calendarCache.data && now - calendarCache.ts < 30000 && toLocalDateKey(new Date(now)) === toLocalDateKey(new Date(calendarCache.ts))) {
     return calendarCache.data;
   }
 
   const allDayMap = new Map();
+  const today = new Date(now);
+  const todayMid = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const todayKey = toLocalDateKey(todayMid);
+  const currentWeekMon = new Date(todayMid);
+  currentWeekMon.setDate(currentWeekMon.getDate() - (todayMid.getDay()+6)%7);
+  const currentWeekKey = toLocalDateKey(currentWeekMon);
+  const usageValue = {rateDate:"2026-12-16", weekStart:currentWeekKey, weekEnd:todayKey, week:newCostWindow(), cumulative:newCostWindow()};
   if (existsSync(brainDir)) {
     try {
       for (const ent of readdirSync(brainDir, { withFileTypes: true })) {
@@ -870,6 +905,9 @@ export function buildCalendarHistory(weeksCount = 14) {
         try { st = statSync(lp); } catch { continue; }
         const recs = readTranscriptDayRecords(lp, st, now);
         for (const r of recs) {
+          if (r.dk > todayKey) continue;
+          addCost(usageValue.cumulative, r);
+          if (r.dk >= currentWeekKey) addCost(usageValue.week,r);
           let b = allDayMap.get(r.dk);
           if (!b) {
             b = { date: r.dk, input: 0, cache: 0, output: 0, total: 0 };
@@ -885,12 +923,6 @@ export function buildCalendarHistory(weeksCount = 14) {
     } catch {}
   }
 
-  const today = new Date(now);
-  const todayMid = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const todayKey = toLocalDateKey(todayMid);
-  // Monday = 0 .. Sunday = 6
-  const todayDow = (todayMid.getDay() + 6) % 7;
-  const currentWeekMon = new Date(todayMid.getTime() - todayDow * 86400000);
   const startMon = new Date(currentWeekMon.getTime() - (weeksCount - 1) * 7 * 86400000);
 
   const nonZeroTotals = [];
@@ -1042,6 +1074,7 @@ export function buildCalendarHistory(weeksCount = 14) {
   const allPrompt = totalInput + totalCache;
   const data = {
     weeksCount,
+    usageValue,
     startDate: toLocalDateKey(startMon),
     endDate: todayKey,
     cells,
@@ -1067,7 +1100,7 @@ export function buildCalendarHistory(weeksCount = 14) {
 export function buildSevenDayTrend() {
   const { brainDir } = getTelemetryPaths();
   const now = Date.now();
-  if (sevenDayCache.brainDir === brainDir && now - sevenDayCache.ts < 15000 && sevenDayCache.days.length > 0) {
+  if (sevenDayCache.brainDir === brainDir && now - sevenDayCache.ts < 15000 && toLocalDateKey(new Date(now)) === toLocalDateKey(new Date(sevenDayCache.ts)) && sevenDayCache.days.length > 0) {
     return sevenDayCache;
   }
 
@@ -1093,33 +1126,8 @@ export function buildSevenDayTrend() {
         try { st = statSync(lp); } catch { continue; }
         if (st.mtimeMs < cutoffMs) continue;
 
-        let fileRecords = perFileDayMemo.get(lp);
-        const isHot = Math.abs(now - st.mtimeMs) < 2500;
-        if (isHot || !fileRecords || fileRecords.mtimeMs !== st.mtimeMs || fileRecords.ctimeMs !== st.ctimeMs || fileRecords.size !== st.size) {
-          const recs = [];
-          try {
-            const txt = readFileSync(lp, "utf8");
-            for (const line of txt.split(/\r?\n/)) {
-              if (!line.includes("PLANNER_RESPONSE")) continue;
-              const ev = JSON.parse(line);
-              if (ev.type !== "PLANNER_RESPONSE") continue;
-              const ms = parseIsoMs(ev.created_at) || st.mtimeMs;
-              const dt = new Date(ms);
-              const dk = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
-              recs.push({
-                dk,
-                model: String(ev.model || "unknown"),
-                inTok: Number(ev.input_tokens || 0),
-                cacheTok: Number(ev.cache_read_tokens || 0),
-                outTok: Number(ev.output_tokens || 0)
-              });
-            }
-          } catch {}
-          fileRecords = { mtimeMs: st.mtimeMs, ctimeMs: st.ctimeMs, size: st.size, recs };
-          perFileDayMemo.set(lp, fileRecords);
-        }
-
-        for (const r of fileRecords.recs) {
+        const recentRecords = readTranscriptDayRecords(lp, st, now);
+        for (const r of recentRecords) {
           const b = dayBuckets.get(r.dk);
           if (!b) continue;
           const tot = r.inTok + r.cacheTok + r.outTok;
