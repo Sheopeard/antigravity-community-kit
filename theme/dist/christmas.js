@@ -12,7 +12,7 @@
 
   const PREFS_KEY = 'agy-xmas-prefs:v1';
   const NY_CELEBRATED_PREFIX = 'agy-xmas-ny-celebrated:';
-  const ASSET_VERSION = '372';
+  const ASSET_VERSION = '374';
   const ASSET_NAMES = [
     'hakimi-idle.webp',
     'hakimi-sleepy.webp',
@@ -547,48 +547,46 @@
     }, 1900);
   }
 
-  // --- Feature 2: Crisp Ink Fairy Lights (ref: fairy-light linework spec) ---
-  function createInteractiveBulb(index, leftPct, topPx) {
-    // 3-color crisp cycle (--xmas-bulb-1 / 2 / 3), slight +/-14 deg natural tilt
-    const colorIdx = (index % 3) + 1;
-    const tiltDeg = index % 2 === 0 ? -11 : 11;
+  // --- Feature 2: Precision Catenary Fairy Lights & Minimal New-Chat Star Pendant ---
+  let lightsResizeTimer = 0;
+
+  function createInteractiveBulb(index, xPx, yPx, tiltDeg) {
+    const colorIdx = (index % 4) + 1;
     const bulb = document.createElement('div');
     bulb.setAttribute('role', 'button');
     bulb.tabIndex = -1;
     bulb.className = 'agy-xmas-bulb b' + colorIdx + ' is-b' + colorIdx;
     bulb.setAttribute('data-bulb', String(colorIdx));
-    bulb.style.left = leftPct.toFixed(2) + '%';
-    bulb.style.top = topPx + 'px';
-    bulb.style.setProperty('--bulb-color', 'var(--xmas-bulb-' + colorIdx + ')');
-    bulb.style.setProperty('--bulb-tilt', tiltDeg + 'deg');
-    bulb.style.setProperty('--bulb-delay', ((index * 0.43) % 3.2).toFixed(2) + 's');
-    bulb.style.setProperty('--sparkle-delay', ((index * 0.43) % 3.2).toFixed(2) + 's');
-    bulb.style.setProperty('--twinkle-delay', ((index * 0.43) % 3.2).toFixed(2) + 's');
-    bulb.style.setProperty('--twinkle-dur', '3.2s');
+    bulb.style.left = xPx.toFixed(1) + 'px';
+    bulb.style.top = yPx.toFixed(1) + 'px';
+    bulb.style.setProperty('--bulb-color', 'var(--xmas-bulb-' + (colorIdx === 4 ? '4, var(--xmas-accent)' : colorIdx) + ')');
+    bulb.style.setProperty('--bulb-tilt', tiltDeg.toFixed(1) + 'deg');
+    bulb.style.setProperty('--bulb-delay', ((index * 0.47) % 3.6).toFixed(2) + 's');
+    bulb.style.setProperty('--sparkle-delay', ((index * 0.47) % 3.6).toFixed(2) + 's');
 
-    // Crisp 14x22 geometric teardrop bulb + striped screw cap + white crescent + filament + 6-ray sparkle star
+    // Refined slender boutique glass teardrop bulb (22x28) anchored cleanly at (11, 0) on the cord
     bulb.innerHTML =
-      '<svg class="agy-xmas-bulb-svg" viewBox="0 0 28 32" width="24" height="28" aria-hidden="true">' +
-      // Crisp 6-ray tiny sparkle stars flanking bulb (opacity pulse only, zero blur!)
+      '<svg class="agy-xmas-bulb-svg" viewBox="0 0 22 28" width="22" height="28" aria-hidden="true">' +
+      // Delicate 4-pt geometric glint beside glass (opacity-only twinkle, zero diffuse blob)
       '<g class="agy-xmas-bulb-sparkle">' +
-      '<g transform="translate(4.5, 19)" stroke="var(--xmas-ink, #182230)" stroke-width="1.1" stroke-linecap="round">' +
-      '<line x1="-3.2" y1="0" x2="3.2" y2="0"/><line x1="-1.6" y1="-2.8" x2="1.6" y2="2.8"/><line x1="1.6" y1="-2.8" x2="-1.6" y2="2.8"/>' +
+      '<path d="M18.4 13.5 L19.0 15.3 L20.8 15.9 L19.0 16.5 L18.4 18.3 L17.8 16.5 L16.0 15.9 L17.8 15.3 Z" fill="var(--xmas-sparkle)"/>' +
+      '<circle class="agy-xmas-bulb-dot" cx="3.6" cy="18.2" r="0.95"/>' +
       '</g>' +
-      '<circle class="agy-xmas-bulb-dot" cx="24" cy="14" r="1.4" fill="var(--xmas-snow, #FFFFFF)" stroke="var(--xmas-ink, #182230)" stroke-width="0.9"/>' +
-      '<g transform="translate(23.5, 22)" stroke="var(--xmas-bulb-' + colorIdx + ')" stroke-width="1.15" stroke-linecap="round">' +
-      '<line x1="-2.8" y1="0" x2="2.8" y2="0"/><line x1="0" y1="-2.8" x2="0" y2="2.8"/>' +
-      '</g>' +
-      '</g>' +
-      // Trapezoid screw cap (#9CB2BC + 1.6px dark ink outline + 2 diagonal threads)
-      '<polygon class="agy-xmas-bulb-cap-svg" points="10.8,2.2 17.2,2.2 18.2,8.2 9.8,8.2" fill="#9CB2BC" stroke="var(--xmas-ink, #182230)" stroke-width="1.6" stroke-linejoin="round"/>' +
-      '<line x1="10.8" y1="4.4" x2="17.2" y2="3.6" stroke="var(--xmas-ink, #182230)" stroke-width="1.1" stroke-linecap="round"/>' +
-      '<line x1="10.4" y1="6.7" x2="17.6" y2="5.9" stroke="var(--xmas-ink, #182230)" stroke-width="1.1" stroke-linecap="round"/>' +
-      // Faceted teardrop / olive bulb body (flat pure fill + 1.8px dark ink outline)
-      '<path class="agy-xmas-bulb-body" d="M10 8.2 H18 C20.4 12.2, 20.6 18.4, 18.1 22.8 C16.6 25.4, 15 27.6, 14 29.2 C13 27.6, 11.4 25.4, 9.9 22.8 C7.4 18.4, 7.6 12.2, 10 8.2 Z" fill="var(--xmas-bulb-' + colorIdx + ')" stroke="var(--xmas-ink, #182230)" stroke-width="1.8" stroke-linejoin="round"/>' +
-      // Center fine filament spine (opacity 0.45)
-      '<line class="agy-xmas-bulb-filament" x1="14" y1="10.2" x2="14" y2="19.5" stroke="var(--xmas-ink, #182230)" stroke-width="0.95" stroke-linecap="round" opacity="0.45"/>' +
-      // Right inner clean white crescent highlight
-      '<path class="agy-xmas-bulb-crescent" d="M16.9 11.6 C18.1 14.5, 18.0 18.2, 16.5 21.2" fill="none" stroke="#FFFFFF" stroke-width="1.45" stroke-linecap="round" opacity="0.9"/>' +
+      // Tiny sage pine sprig accent behind metal socket on alternating bulbs
+      (index % 2 === 0
+        ? '<path class="agy-xmas-pine-sprig" d="M11 4.2 L6.4 1.6 M11 4.2 L15.6 1.6 M11 4.8 L7.5 4.4 M11 4.8 L14.5 4.4" stroke-width="1.05"/>'
+        : '') +
+      // Short vertical drop stem & brushed metal socket anchored exactly to cord y=0
+      '<line class="agy-xmas-bulb-stem" x1="11" y1="0" x2="11" y2="3.8"/>' +
+      '<path class="agy-xmas-bulb-cap-svg" d="M8.4 3.6 H13.6 L14.2 7.4 H7.8 Z"/>' +
+      '<line class="agy-xmas-bulb-thread" x1="8.4" y1="5.4" x2="13.6" y2="5.0"/>' +
+      // Slender faceted glass teardrop body
+      '<path class="agy-xmas-bulb-body" d="M8.2 7.4 H13.8 C15.7 10.6, 15.8 15.8, 13.8 19.6 C12.7 21.8, 11.7 23.4, 11 24.4 C10.3 23.4, 9.3 21.8, 8.2 19.6 C6.2 15.8, 6.3 10.6, 8.2 7.4 Z"/>' +
+      // Subtle shaded facet on left inner curve for glass depth
+      '<path class="agy-xmas-bulb-shade" d="M8.8 8.4 C7.4 11.4, 7.5 15.6, 9.2 19.0 C9.9 20.5, 10.5 21.6, 10.9 22.3 C9.8 19.6, 9.2 15.2, 9.6 8.4 Z"/>' +
+      // Fine filament & delicate inner white specular crescent
+      '<path class="agy-xmas-bulb-filament" d="M11 8.8 V15.4 M9.9 14.2 L11 15.6 L12.1 14.2"/>' +
+      '<path class="agy-xmas-bulb-crescent" d="M13.2 10.2 C14.1 12.6, 14.0 15.6, 12.8 18.2"/>' +
       '</svg>';
 
     const swingBulb = (e) => {
@@ -616,31 +614,93 @@
     return bulb;
   }
 
-  function buildDualStrokeCordSvg(viewBoxW, viewBoxH, cordPathD) {
+  function renderTopbarLightsGeometry(wrap) {
+    if (!wrap) return;
+    const vw = Math.max(640, Math.round(window.innerWidth || 1280));
+    const vh = 44;
+    // Always use an EVEN number of catenary arcs (4 or 6) so screen center (50%) is a graceful peak knot
+    // and NEVER collides with the centered New-Chat star pendant!
+    const spans = vw >= 1680 ? 6 : 4;
+    const spanW = vw / spans;
+    const peakY = 1.8;
+    const sagY = 16.5; // true trough y ~= 9.1px: delicate, never blocks sidebar/header items
+
+    let cordD = 'M 0 ' + peakY.toFixed(1);
+    const knotXs = [];
+    const bulbPoints = [];
+
+    for (let s = 0; s < spans; s++) {
+      const x0 = s * spanW;
+      const x2 = (s + 1) * spanW;
+      const cx = (x0 + x2) * 0.5;
+      const cy = sagY + (s % 2 === 0 ? 1.5 : -1.0);
+      cordD += ' Q ' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ' ' + x2.toFixed(1) + ' ' + peakY.toFixed(1);
+
+      if (s > 0) knotXs.push(x0);
+
+      // Place 3 bulbs per graceful catenary arc at exact mathematical points on the quadratic Bezier
+      const ts = [0.22, 0.5, 0.78];
+      for (let k = 0; k < ts.length; k++) {
+        const t = ts[k];
+        const mt = 1 - t;
+        const bx = mt * mt * x0 + 2 * mt * t * cx + t * t * x2;
+        const by = mt * mt * peakY + 2 * mt * t * cy + t * t * peakY;
+        // Exact tangent slope dy/dx -> subtle gentle natural tilt along the curve
+        const dx = 2 * mt * (cx - x0) + 2 * t * (x2 - cx);
+        const dy = 2 * mt * (cy - peakY) + 2 * t * (peakY - cy);
+        const tilt = Math.max(-10, Math.min(10, Math.atan2(dy, dx) * (180 / Math.PI) * 0.85));
+        bulbPoints.push({ x: bx, y: by, tilt });
+      }
+    }
+
     const svgNS = 'http://www.w3.org/2000/svg';
     const wireSvg = document.createElementNS(svgNS, 'svg');
     wireSvg.setAttribute('class', 'agy-xmas-wire-svg');
-    wireSvg.setAttribute('viewBox', '0 0 ' + viewBoxW + ' ' + viewBoxH);
-    wireSvg.setAttribute('preserveAspectRatio', 'none');
+    wireSvg.setAttribute('viewBox', '0 0 ' + vw + ' ' + vh);
+    wireSvg.setAttribute('width', String(vw));
+    wireSvg.setAttribute('height', String(vh));
 
-    // Outer 4px dark ink stroke + inner 2px cord core with trough loops
+    // Delicate dual-tone cord: subtle dark shadow base + fine metallic/cord highlight
     const outline = document.createElementNS(svgNS, 'path');
     outline.setAttribute('class', 'agy-xmas-wire-outline');
-    outline.setAttribute('d', cordPathD);
+    outline.setAttribute('d', cordD);
     wireSvg.appendChild(outline);
 
     const core = document.createElementNS(svgNS, 'path');
     core.setAttribute('class', 'agy-xmas-wire-core');
-    core.setAttribute('d', cordPathD);
+    core.setAttribute('d', cordD);
     wireSvg.appendChild(core);
 
-    return wireSvg;
+    // Subtle botanical holly & single-berry knot at each arc peak
+    for (let i = 0; i < knotXs.length; i++) {
+      const kx = knotXs[i];
+      const g = document.createElementNS(svgNS, 'g');
+      g.setAttribute('class', 'agy-xmas-cord-knot');
+      g.setAttribute('transform', 'translate(' + kx.toFixed(1) + ',' + (peakY + 0.5).toFixed(1) + ')');
+      g.innerHTML =
+        '<path class="agy-xmas-knot-leaf" d="M0 0 C-4.2 -1.2 -7.4 1.2 -9.4 4.4 C-6.0 4.6 -2.6 3.0 0 0 Z"/>' +
+        '<path class="agy-xmas-knot-leaf" d="M0 0 C4.2 -1.2 7.4 1.2 9.4 4.4 C6.0 4.6 2.6 3.0 0 0 Z"/>' +
+        '<circle class="agy-xmas-knot-berry" cx="0" cy="1.8" r="2.2"/>' +
+        '<circle cx="-0.7" cy="1.1" r="0.6" fill="#FFFFFF" opacity="0.85"/>';
+      wireSvg.appendChild(g);
+    }
+
+    const bulbRow = document.createElement('div');
+    bulbRow.className = 'agy-xmas-bulb-row';
+    for (let i = 0; i < bulbPoints.length; i++) {
+      bulbRow.appendChild(createInteractiveBulb(i, bulbPoints[i].x, bulbPoints[i].y, bulbPoints[i].tilt));
+    }
+
+    wrap.textContent = '';
+    wrap.appendChild(wireSvg);
+    wrap.appendChild(bulbRow);
   }
 
   function buildTopbarLights() {
     const existing = document.getElementById('agy-xmas-topbar-lights');
     if (existing) {
       topbarLightsEl = existing;
+      renderTopbarLightsGeometry(existing);
       return;
     }
 
@@ -648,36 +708,8 @@
     wrap.id = 'agy-xmas-topbar-lights';
     wrap.className = 'notranslate';
     wrap.setAttribute('aria-hidden', 'true');
+    renderTopbarLightsGeometry(wrap);
 
-    // 4-arc festoon cord with graceful single-turn loops between troughs (total height <= 36px)
-    const cordD =
-      'M 0 3 Q 130 22 250 11 C 264 6, 266 19, 255 19 C 244 19, 248 7, 268 9 ' +
-      'Q 410 23 550 10 C 564 5, 566 18, 555 18 C 544 18, 548 6, 568 8 ' +
-      'Q 710 23 850 10 C 864 5, 866 18, 855 18 C 844 18, 848 6, 868 8 ' +
-      'Q 1030 22 1200 3';
-    wrap.appendChild(buildDualStrokeCordSvg(1200, 36, cordD));
-
-    // 11 evenly spaced crisp ink-outlined teardrop bulbs along the cord
-    const bulbAnchors = [
-      { pct: 6, top: 8 },
-      { pct: 15, top: 13 },
-      { pct: 25, top: 11 },
-      { pct: 34, top: 14 },
-      { pct: 43, top: 12 },
-      { pct: 52, top: 13 },
-      { pct: 61, top: 14 },
-      { pct: 70, top: 11 },
-      { pct: 79, top: 14 },
-      { pct: 88, top: 12 },
-      { pct: 95, top: 7 }
-    ];
-    const bulbRow = document.createElement('div');
-    bulbRow.className = 'agy-xmas-bulb-row';
-    for (let i = 0; i < bulbAnchors.length; i++) {
-      bulbRow.appendChild(createInteractiveBulb(i, bulbAnchors[i].pct, bulbAnchors[i].top));
-    }
-
-    wrap.appendChild(bulbRow);
     document.body.appendChild(wrap);
     topbarLightsEl = wrap;
   }
@@ -689,6 +721,8 @@
       return;
     }
 
+    // Minimalist boutique single vertical fine-gold star & pine pendant on empty new-chat view
+    // (Never collides with the topbar catenary fairy lights!)
     const wrap = document.createElement('div');
     wrap.id = 'agy-xmas-newchat-garland';
     wrap.className = 'notranslate';
@@ -696,37 +730,24 @@
 
     const inner = document.createElement('div');
     inner.className = 'agy-xmas-garland-inner';
-
-    const cordD =
-      'M 20 8 Q 145 58 266 20 C 278 15, 280 28, 270 28 C 260 28, 264 16, 282 19 ' +
-      'Q 410 72 538 19 C 550 15, 552 28, 542 28 C 532 28, 536 16, 554 20 ' +
-      'Q 675 58 800 8';
-    const wireSvg = buildDualStrokeCordSvg(820, 96, cordD);
-
-    // Crisp geometric 8-point center star charm with dark ink outline
-    const svgNS = 'http://www.w3.org/2000/svg';
-    const starGroup = document.createElementNS(svgNS, 'g');
-    starGroup.setAttribute('transform', 'translate(410, 62)');
-    starGroup.innerHTML =
-      '<line x1="0" y1="-15" x2="0" y2="-7" stroke="var(--xmas-ink, #182230)" stroke-width="1.5"/>' +
-      '<polygon points="0,-9 2.2,-2.6 8.6,-2.2 3.4,1.8 5.2,8 0,4.2 -5.2,8 -3.4,1.8 -8.6,-2.2 -2.2,-2.6" fill="var(--xmas-bulb-2, #FBBC05)" stroke="var(--xmas-ink, #182230)" stroke-width="1.5" stroke-linejoin="round"/>';
-    wireSvg.appendChild(starGroup);
-    inner.appendChild(wireSvg);
-
-    const swagBulbs = [
-      { pct: 11, top: 24 },
-      { pct: 20, top: 36 },
-      { pct: 29, top: 28 },
-      { pct: 39, top: 36 },
-      { pct: 50, top: 44 },
-      { pct: 61, top: 36 },
-      { pct: 71, top: 28 },
-      { pct: 80, top: 36 },
-      { pct: 89, top: 24 }
-    ];
-    for (let i = 0; i < swagBulbs.length; i++) {
-      inner.appendChild(createInteractiveBulb(i + 1, swagBulbs[i].pct, swagBulbs[i].top));
-    }
+    inner.innerHTML =
+      '<svg class="agy-xmas-pendant-svg" viewBox="0 0 96 76" width="96" height="76" aria-hidden="true">' +
+      // Fine vertical hanging gold thread
+      '<line class="agy-xmas-pendant-thread" x1="48" y1="0" x2="48" y2="27"/>' +
+      // Delicate symmetrical fine-line botanical sprigs flanking top of star
+      '<g class="agy-xmas-pendant-botanical">' +
+      '<path d="M48 25 C40 23 32 19 25 14 M41 22 L38 16 M35 19 L30 20 M31 17 L28 11"/>' +
+      '<path d="M48 25 C56 23 64 19 71 14 M55 22 L58 16 M61 19 L66 20 M65 17 L68 11"/>' +
+      '<circle class="agy-xmas-pendant-berry" cx="44.2" cy="24.5" r="1.7"/>' +
+      '<circle class="agy-xmas-pendant-berry" cx="51.8" cy="24.5" r="1.7"/>' +
+      '</g>' +
+      // Fine concentric Art-Deco ring + crisp 8-point gold North Star emblem
+      '<circle class="agy-xmas-pendant-ring" cx="48" cy="45" r="15.5"/>' +
+      '<polygon class="agy-xmas-garland-star" points="48,29.5 50.6,41.6 62.5,45 50.6,48.4 48,60.5 45.4,48.4 33.5,45 45.4,41.6"/>' +
+      '<polygon class="agy-xmas-pendant-substar" points="48,37.2 49.4,43.2 55.2,45 49.4,46.8 48,52.8 46.6,46.8 40.8,45 46.6,43.2"/>' +
+      '<circle class="agy-xmas-pendant-dot" cx="48" cy="67.5" r="1.8"/>' +
+      '<line class="agy-xmas-pendant-thread" x1="48" y1="60.5" x2="48" y2="65.7"/>' +
+      '</svg>';
 
     wrap.appendChild(inner);
     document.body.appendChild(wrap);
@@ -2131,12 +2152,34 @@
     const card = document.createElement('div');
     card.className = 'agy-xmas-ny-banner';
     card.innerHTML =
-      '<div class="agy-xmas-ny-eyebrow">Happy New Year</div>' +
+      // Art-Deco geometric gold corner brackets + subtle top botanical arch watermark
+      '<svg class="agy-xmas-ny-ornament" viewBox="0 0 460 340" preserveAspectRatio="none" aria-hidden="true">' +
+      '<g fill="none" stroke="rgba(236, 200, 118, 0.58)" stroke-width="1">' +
+      '<path d="M18 38 V18 H38 M24 32 V24 H32"/>' +
+      '<path d="M442 38 V18 H422 M436 32 V24 H428"/>' +
+      '<path d="M18 302 V322 H38 M24 308 V316 H32"/>' +
+      '<path d="M442 302 V322 H422 M436 308 V316 H428"/>' +
+      '</g>' +
+      '<g fill="none" stroke="rgba(236, 200, 118, 0.16)" stroke-width="0.9">' +
+      '<path d="M135 42 Q230 10 325 42"/>' +
+      '<path d="M168 34 L178 24 M192 26 L200 18 M292 34 L282 24 M268 26 L260 18"/>' +
+      '</g>' +
+      '<polygon points="230,14 231.6,19.4 237,21 231.6,22.6 230,28 228.4,22.6 223,21 228.4,19.4" fill="rgba(242, 207, 120, 0.85)"/>' +
+      '</svg>' +
+      '<div class="agy-xmas-ny-eyebrow">Season\u2019s Greetings</div>' +
+      '<div class="agy-xmas-ny-year-row">' +
+      '<span class="agy-xmas-ny-date-tag">DEC 31</span>' +
       '<div class="agy-xmas-ny-year">' + String(displayYear) + '</div>' +
-      '<div class="agy-xmas-ny-divider" aria-hidden="true"></div>' +
+      '<span class="agy-xmas-ny-date-tag">JAN 01</span>' +
+      '</div>' +
+      '<div class="agy-xmas-ny-divider" aria-hidden="true">' +
+      '<span class="agy-xmas-ny-div-line"></span>' +
+      '<svg viewBox="0 0 16 16" width="12" height="12"><polygon points="8,1 9.5,6.2 15,8 9.5,9.8 8,15 6.5,9.8 1,8 6.5,6.2" fill="#F2CF78"/></svg>' +
+      '<span class="agy-xmas-ny-div-line"></span>' +
+      '</div>' +
       '<div class="agy-xmas-ny-title">新年快乐 · 万事胜意</div>' +
-      '<div class="agy-xmas-ny-sub">愿新岁代码常绿，灵感奔涌，所念皆成真</div>' +
-      '<button type="button" class="agy-xmas-ny-dismiss">收下祝福</button>';
+      '<div class="agy-xmas-ny-sub">愿新岁清朗从容，灵感常驻，所念皆成真</div>' +
+      '<button type="button" class="agy-xmas-ny-dismiss">收下这份祝福</button>';
     overlay.appendChild(card);
 
     overlay.addEventListener('click', () => dismissNewYearCelebration());
@@ -2157,7 +2200,7 @@
 
     nyAutoDismissTimer = window.setTimeout(() => {
       dismissNewYearCelebration();
-    }, 9200);
+    }, 10500);
 
     return true;
   }
@@ -2166,74 +2209,135 @@
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // dpr = 1 for silky zero-jank full-screen bursts
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     let w = window.innerWidth || 1280;
     let h = window.innerHeight || 800;
-    canvas.width = w;
-    canvas.height = h;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
     canvas.style.width = w + 'px';
     canvas.style.height = h + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const reduced = isMotionReduced();
-    const fireworkColors = ['#FBBC05', '#EA4335', '#4285F4', '#34A853', '#F4B942', '#EEF2FF'];
+    // Champagne gold, warm ivory, blush rose-gold, ice sapphire, emerald mint
+    const palettes = [
+      { outer: '#F7DC94', inner: '#FFF7E0', trail: 'rgba(247, 212, 124, ' },
+      { outer: '#F4978E', inner: '#FFE8B6', trail: 'rgba(244, 151, 142, ' },
+      { outer: '#9CC8FA', inner: '#F4F8FF', trail: 'rgba(156, 200, 250, ' },
+      { outer: '#F2C96B', inner: '#8CE0B8', trail: 'rgba(242, 201, 107, ' }
+    ];
     const rockets = [];
     const sparks = [];
-    const confetti = [];
+    const flashes = [];
+    const foil = [];
+    const stars = [];
 
-    const confettiCount = reduced ? 18 : 52;
-    for (let i = 0; i < confettiCount; i++) {
-      confetti.push({
+    // Ambient twinkling 4-point stardust in the night sky
+    const starCount = reduced ? 18 : 42;
+    for (let i = 0; i < starCount; i++) {
+      stars.push({
         x: Math.random() * w,
-        y: -Math.random() * h * 0.7,
-        vx: (Math.random() - 0.5) * 44,
-        vy: 56 + Math.random() * 88,
-        w: 6 + Math.random() * 4,
-        h: 3.5 + Math.random() * 3,
-        rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 5.5,
-        color: fireworkColors[i % fireworkColors.length]
+        y: Math.random() * h * 0.85,
+        r: 0.9 + Math.random() * 1.9,
+        phase: Math.random() * Math.PI * 2,
+        speed: 1.4 + Math.random() * 2.2
       });
     }
 
-    const burstAt = (bx, by, baseColor) => {
-      const count = reduced ? 18 : 40;
-      const secondary = fireworkColors[Math.floor(Math.random() * fireworkColors.length)];
-      for (let i = 0; i < count; i++) {
-        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.22;
-        const speed = 72 + Math.random() * 180;
+    // Delicate drifting champagne gold & ivory foil flakes
+    const foilCount = reduced ? 16 : 44;
+    const foilColors = ['#F4D27A', '#FFF4D4', '#E8A598', '#B8D4F8'];
+    for (let i = 0; i < foilCount; i++) {
+      foil.push({
+        x: Math.random() * w,
+        y: -Math.random() * h * 0.5,
+        vx: (Math.random() - 0.5) * 26,
+        vy: 34 + Math.random() * 54,
+        w: 4.5 + Math.random() * 3.5,
+        h: 2.2 + Math.random() * 2.2,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 4.2,
+        color: foilColors[i % foilColors.length]
+      });
+    }
+
+    const burstAt = (bx, by, palIdx, styleKind) => {
+      const pal = palettes[palIdx % palettes.length];
+      flashes.push({ x: bx, y: by, r: 8, maxR: styleKind === 'willow' ? 88 : 68, life: 1, color: pal.inner });
+
+      const isWillow = styleKind === 'willow';
+      const outerN = reduced ? 24 : (isWillow ? 52 : 42);
+      const innerN = reduced ? 10 : 20;
+
+      for (let i = 0; i < outerN; i++) {
+        const angle = (Math.PI * 2 * i) / outerN + (Math.random() - 0.5) * 0.14;
+        const speed = (isWillow ? 165 : 195) + Math.random() * (isWillow ? 155 : 135);
         sparks.push({
-          x: bx,
-          y: by,
+          x: bx, y: by,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
+          drag: isWillow ? 0.966 : 0.970,
+          grav: isWillow ? 128 : 94,
           life: 1,
-          decay: 0.58 + Math.random() * 0.45,
-          size: 1.8 + Math.random() * 1.8,
-          color: i % 3 === 0 ? secondary : baseColor
+          decay: isWillow ? (0.38 + Math.random() * 0.20) : (0.50 + Math.random() * 0.24),
+          size: isWillow ? (1.9 + Math.random() * 1.1) : (2.1 + Math.random() * 1.1),
+          color: pal.outer,
+          trailPrefix: pal.trail,
+          twinkle: Math.random() < 0.72,
+          hist: [{ x: bx, y: by }]
+        });
+      }
+
+      for (let i = 0; i < innerN; i++) {
+        const angle = (Math.PI * 2 * i) / innerN + (Math.random() - 0.5) * 0.12;
+        const speed = 72 + Math.random() * 78;
+        sparks.push({
+          x: bx, y: by,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          drag: 0.962,
+          grav: 66,
+          life: 1,
+          decay: 0.64 + Math.random() * 0.24,
+          size: 1.6 + Math.random() * 0.9,
+          color: pal.inner,
+          trailPrefix: 'rgba(255, 245, 214, ',
+          twinkle: true,
+          hist: [{ x: bx, y: by }]
         });
       }
     };
 
+    let rocketSeq = 0;
     const launchRocket = () => {
+      const palIdx = rocketSeq % palettes.length;
+      const styleKind = rocketSeq % 2 === 0 ? 'willow' : 'peony';
+      rocketSeq++;
+      // Keep launches framing left & right of center banner gracefully
+      const leftSide = rocketSeq % 2 === 0;
+      const rx = leftSide ? w * (0.12 + Math.random() * 0.26) : w * (0.62 + Math.random() * 0.26);
       rockets.push({
-        x: w * (0.14 + Math.random() * 0.72),
-        y: h + 10,
-        vx: (Math.random() - 0.5) * 48,
-        vy: -(h * (0.62 + Math.random() * 0.24)),
-        targetY: h * (0.14 + Math.random() * 0.34),
-        color: fireworkColors[Math.floor(Math.random() * fireworkColors.length)]
+        x: rx,
+        y: h + 8,
+        vx: (Math.random() - 0.5) * 34,
+        vy: -(h * (0.68 + Math.random() * 0.2)),
+        targetY: h * (0.14 + Math.random() * 0.28),
+        palIdx,
+        styleKind,
+        hist: [{ x: rx, y: h + 8 }]
       });
     };
 
-    burstAt(w * 0.26, h * 0.28, '#FBBC05');
-    burstAt(w * 0.74, h * 0.26, '#EA4335');
+    // Immediate curated opening triad framing the card gracefully!
+    burstAt(w * 0.22, h * 0.26, 0, 'willow');
+    burstAt(w * 0.78, h * 0.24, 1, 'peony');
+    burstAt(w * 0.50, h * 0.14, 2, 'willow');
     if (!reduced) {
-      launchRocket();
       launchRocket();
     }
 
     let lastTs = 0;
-    let nextLaunchIn = 0.52;
+    let nextLaunchIn = 0.65;
 
     const frame = (ts) => {
       if (!nyActive || destroyed) {
@@ -2243,66 +2347,132 @@
       const dt = lastTs ? Math.min(0.033, (ts - lastTs) / 1000) : 0.016;
       lastTs = ts;
 
-      ctx.fillStyle = 'rgba(12, 16, 32, 0.24)';
-      ctx.fillRect(0, 0, w, h);
+      // Clean clear every frame — crisp curved ribbon trails drawn from each particle's history (zero muddy grey streaks!)
+      ctx.clearRect(0, 0, w, h);
+
+      // Twinkling background stardust
+      for (let i = 0; i < stars.length; i++) {
+        const st = stars[i];
+        const a = 0.22 + 0.58 * (0.5 + 0.5 * Math.sin(ts * 0.001 * st.speed + st.phase));
+        ctx.fillStyle = 'rgba(248, 232, 184, ' + a.toFixed(2) + ')';
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       if (!reduced) {
         nextLaunchIn -= dt;
         if (nextLaunchIn <= 0) {
           launchRocket();
-          nextLaunchIn = 0.48 + Math.random() * 0.52;
+          nextLaunchIn = 0.72 + Math.random() * 0.65;
         }
       }
 
+      // Soft radial burst core flash
+      for (let i = flashes.length - 1; i >= 0; i--) {
+        const fl = flashes[i];
+        fl.life -= dt * 2.4;
+        fl.r += (fl.maxR - fl.r) * Math.min(1, dt * 8);
+        if (fl.life <= 0) {
+          flashes.splice(i, 1);
+          continue;
+        }
+        const g = ctx.createRadialGradient(fl.x, fl.y, 0, fl.x, fl.y, fl.r);
+        g.addColorStop(0, 'rgba(255, 246, 212, ' + (fl.life * 0.36).toFixed(3) + ')');
+        g.addColorStop(1, 'rgba(255, 246, 212, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(fl.x, fl.y, fl.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Ascending golden rockets with curved fading spark tails
+      ctx.lineCap = 'round';
       for (let i = rockets.length - 1; i >= 0; i--) {
         const rk = rockets[i];
         rk.x += rk.vx * dt;
         rk.y += rk.vy * dt;
-        rk.vy += 310 * dt;
+        rk.vy += 290 * dt;
+        rk.hist.push({ x: rk.x, y: rk.y });
+        if (rk.hist.length > 9) rk.hist.shift();
 
-        ctx.fillStyle = rk.color;
-        ctx.fillRect(rk.x - 1.5, rk.y - 3, 3, 6);
+        for (let k = 1; k < rk.hist.length; k++) {
+          const p0 = rk.hist[k - 1];
+          const p1 = rk.hist[k];
+          const frac = k / rk.hist.length;
+          ctx.strokeStyle = 'rgba(252, 224, 146, ' + (frac * 0.78).toFixed(3) + ')';
+          ctx.lineWidth = 1.2 + frac * 1.4;
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+        }
 
-        if (rk.y <= rk.targetY || rk.vy >= -40) {
-          burstAt(rk.x, rk.y, rk.color);
+        if (rk.y <= rk.targetY || rk.vy >= -48) {
+          burstAt(rk.x, rk.y, rk.palIdx, rk.styleKind);
           rockets.splice(i, 1);
         }
       }
 
+      // Smooth willow & double-ring peony sparks with tapered arc trails
       for (let i = sparks.length - 1; i >= 0; i--) {
         const sp = sparks[i];
+        const dragStep = Math.pow(sp.drag, dt * 60);
+        sp.vx *= dragStep;
+        sp.vy = sp.vy * dragStep + sp.grav * dt;
         sp.x += sp.vx * dt;
         sp.y += sp.vy * dt;
-        sp.vx *= 0.985;
-        sp.vy = sp.vy * 0.985 + 145 * dt;
         sp.life -= sp.decay * dt;
         if (sp.life <= 0) {
           sparks.splice(i, 1);
           continue;
         }
-        ctx.globalAlpha = Math.max(0, Math.min(1, sp.life));
+        sp.hist.push({ x: sp.x, y: sp.y });
+        if (sp.hist.length > 11) sp.hist.shift();
+
+        const alphaBase = Math.max(0, Math.min(1, sp.life));
+        const flicker = (sp.twinkle && sp.life < 0.45) ? (0.45 + 0.55 * Math.abs(Math.sin(ts * 0.03 + i))) : 1;
+        const aHead = alphaBase * flicker;
+
+        for (let k = 1; k < sp.hist.length; k++) {
+          const p0 = sp.hist[k - 1];
+          const p1 = sp.hist[k];
+          const seg = k / sp.hist.length;
+          ctx.strokeStyle = sp.trailPrefix + (aHead * seg * 0.72).toFixed(3) + ')';
+          ctx.lineWidth = Math.max(0.6, sp.size * seg * (0.45 + 0.55 * alphaBase));
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+        }
+
+        ctx.globalAlpha = aHead;
         ctx.fillStyle = sp.color;
-        const sz = sp.size * sp.life + 1;
-        ctx.fillRect(sp.x - sz * 0.5, sp.y - sz * 0.5, sz, sz);
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, Math.max(0.8, sp.size * (0.5 + 0.5 * alphaBase)), 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.globalAlpha = 1;
 
-      for (let i = 0; i < confetti.length; i++) {
-        const c = confetti[i];
-        c.x += c.vx * dt + Math.sin(ts * 0.003 + i) * 14 * dt;
+      // Delicate drifting gold foil
+      for (let i = 0; i < foil.length; i++) {
+        const c = foil[i];
+        c.x += c.vx * dt + Math.sin(ts * 0.0022 + i) * 14 * dt;
         c.y += c.vy * dt;
         c.rot += c.vrot * dt;
-        if (c.y > h + 20) {
-          c.y = -14;
+        if (c.y > h + 18) {
+          c.y = -12;
           c.x = Math.random() * w;
         }
         ctx.save();
         ctx.translate(c.x, c.y);
         ctx.rotate(c.rot);
+        ctx.globalAlpha = 0.72;
         ctx.fillStyle = c.color;
-        ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h * (0.45 + 0.55 * Math.abs(Math.cos(c.rot))));
+        ctx.fillRect(-c.w / 2, -c.h / 2, c.w, c.h * (0.32 + 0.68 * Math.abs(Math.cos(c.rot))));
         ctx.restore();
       }
+      ctx.globalAlpha = 1;
 
       nyRaf = window.requestAnimationFrame(frame);
     };
@@ -2370,6 +2540,7 @@
     window.clearTimeout(nyAutoDismissTimer);
     window.clearTimeout(hakimiEvalTimer);
     window.clearTimeout(hakimiSyncTimer);
+    window.clearTimeout(lightsResizeTimer);
     hakimiEvalTimer = 0;
     hakimiSyncTimer = 0;
     if (layoutRaf) window.cancelAnimationFrame(layoutRaf);
@@ -2499,6 +2670,12 @@
     addListener(window, 'resize', () => {
       scheduleComposerLayout();
       if (countdownOpen) positionCountdownPopover();
+      if (topbarLightsEl) {
+        window.clearTimeout(lightsResizeTimer);
+        lightsResizeTimer = window.setTimeout(() => {
+          if (!destroyed && topbarLightsEl) renderTopbarLightsGeometry(topbarLightsEl);
+        }, 140);
+      }
     }, { passive: true });
 
     addListener(document, 'visibilitychange', () => {
