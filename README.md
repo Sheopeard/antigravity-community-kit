@@ -1,10 +1,10 @@
-# Antigravity 社区主题与效率增强包（v3.6.0）
+# Antigravity 社区主题与效率增强包（v3.6.1）
 
-面向 Windows Antigravity 的六套社区主题、圣诞与跨年特别套件及 Pulse 效率工具。[查看正式版更新说明](RELEASE-NOTES-3.6.0.md)
+面向 Windows Antigravity 的六套社区主题、圣诞与跨年特别套件及 Pulse 效率工具。[查看正式版更新说明](RELEASE-NOTES-3.6.1.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows-0078D4.svg)](#方式二windows-双击一键运行)
-[![Release](https://img.shields.io/badge/Release-v3.6.0-1a73e8.svg)](https://github.com/yuhaojie217/antigravity-community-kit/releases)
+[![Release](https://img.shields.io/badge/Release-v3.6.1-1a73e8.svg)](https://github.com/yuhaojie217/antigravity-community-kit/releases)
 
 > 💬 **社区交流与反馈 QQ 群**：**`1137980225`**（欢迎进群聊日常用法、提交主题反馈与脑洞建议！）
 
@@ -19,7 +19,7 @@
 把本压缩包解压到任意英文路径后，直接在 **Antigravity / Codex / Claude Code** 等助手里发送下面这句话即可：
 
 ```text
-请阅读我解压目录里的 AGENT_INSTALL.md，按里面的步骤帮我自动检查环境、安装 Antigravity Community Kit v3.6.0（默认带上 3D 桌宠；如果我不需要桌宠再跳过），并完成自检验证。
+请阅读我解压目录里的 AGENT_INSTALL.md，按里面的步骤帮我自动检查环境、安装 Antigravity Community Kit v3.6.1（默认带上 3D 桌宠；如果我不需要桌宠再跳过），并完成自检验证。
 ```
 
 > Agent 会自动读取根目录的 [AGENT_INSTALL.md](AGENT_INSTALL.md)，处理好主题注入、插件启用、桌宠开关与 `app.asar` 重注提示。
@@ -40,7 +40,20 @@
 
 ---
 
-## Antigravity Community Kit v3.6.0（圣诞与跨年特别版）
+## Antigravity Community Kit v3.6.1（圣诞哈基米动静双态补全与修复）
+
+Windows 正式版。安装前请保存工作并完全退出 Antigravity。
+
+- **补齐圣诞版「动态基米」全 5 态动画与「静态换装」完整 7 帧**：
+  - 新增 5 套透明动画 WebP（`hakimi-dyn-idle / think / type / done / tree.webp`），待机/思考/打字采用 48 帧流畅呼吸摇摆、圣诞帽毛球惯性延迟跟动与 Live2D 手部高频敲键盘工艺，完成与挂树星采用逐对精准 RIFE 补帧。
+  - 静态换装补全圣诞打盹（`hakimi-sleepy.webp`）与思考/打字双帧交替（`hakimi-think2.webp` / `hakimi-type2.webp`）。
+  - 彻底清除头发缝隙封闭白洞与眨眼残影，修复深底异常。
+- **渲染器源头接管圣诞换装，杜绝闪回蓝衣与漏装**：`renderer.js` 初始化、静态换装、动态基米及控制中心实时预览均直接读取圣诞皮肤，消除切换状态/切页瞬间闪回原版装扮的问题。
+- **彻底移除圣诞套件刺耳合成音效**：删除所有 Web Audio 合成叮当/和弦音效，保持纯视觉安静交互。
+
+## 历史版本
+
+### v3.6.0（圣诞与跨年特别版）
 
 Windows 正式版。安装前请保存工作并完全退出 Antigravity。
 
@@ -52,8 +65,6 @@ Windows 正式版。安装前请保存工作并完全退出 Antigravity。
   - **全 5 态原画风圣诞哈基米**：覆盖待机、托腮思考、敲电脑、完成欢呼与站框触发小圣诞树挂星完整动画（移除旧悬空小帽），配套克制 GPU 微动效。
   - **100% GPU 合成层无卡顿飘雪与可抓小物件**：零主线程 Canvas rAF，对话流式输出时依然满帧丝滑；边缘随机刷出 7 种扁平暗墨圣诞小物，点击捕获触发祝福提示。
   - **离线艺术字跨年倒计时与零点烟花祝福**：内置离线 `Damion` + `Fugaz One` 字体，编辑级海报卡片与等宽防跳秒倒计时格，支持控制中心「功能模块」一键开关。
-
-## 历史版本
 
 ### v3.5.0 更新内容
 
@@ -126,12 +137,13 @@ python uninstall.py
 ## 目录结构
 
 ```text
-antigravity-community-kit-v3.6.0/
+antigravity-community-kit-v3.6.1/
 ├── README.md                  # 本说明文档
 ├── AGENT_INSTALL.md           # 写给 AI Agent 的一键自动配置指南
 ├── AGENTS.md                  # 给本地 Agent 的代码地图（改哪儿、别乱读什么）
 ├── version.json               # 版本信息（供更新检查）
 ├── LICENSE                    # MIT 开源许可证
+├── RELEASE-NOTES-3.6.1.md     # v3.6.1 圣诞双态动效补全与修复日志
 ├── RELEASE-NOTES-3.6.0.md     # v3.6.0 圣诞与跨年特别版更新日志
 ├── RELEASE-NOTES-3.5.0.md     # v3.5.0 更新日志
 ├── RELEASE-NOTES-3.3.0.md     # v3.3.0 更新日志

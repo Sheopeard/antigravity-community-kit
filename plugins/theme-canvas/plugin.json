@@ -1,7 +1,7 @@
 {
   "name": "theme-canvas",
   "displayName": "Theme Canvas · 主题管理",
-  "version": "3.6.0",
+  "version": "3.6.1",
   "description": "Antigravity 六主题（谷歌、星云、浮世绘、Muse、GPT、Gemini）与节日主题切换维护工具（配合官方原生中文）。",
   "author": {
     "name": "Antigravity Community"

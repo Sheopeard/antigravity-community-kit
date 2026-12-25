@@ -1,4 +1,4 @@
-// Antigravity Community Kit v3.6.0 - Christmas Interactive Engine & New Year Countdown
+// Antigravity Community Kit v3.6.1 - Christmas Interactive Engine & New Year Countdown
 // Standalone module executed after renderer.js (or as an independent IIFE).
 // Visual language: crisp flat geometry, bold ink outlines, zero neon blur, 100% GPU CSS snow.
 // Zero external dependencies; reads window.__AGY_THEME__, window.__agyTelemetryPort,
@@ -12,24 +12,49 @@
 
   const PREFS_KEY = 'agy-xmas-prefs:v1';
   const NY_CELEBRATED_PREFIX = 'agy-xmas-ny-celebrated:';
-  const ASSET_VERSION = '362';
+  const ASSET_VERSION = '372';
   const ASSET_NAMES = [
     'hakimi-idle.webp',
+    'hakimi-sleepy.webp',
     'hakimi-think.webp',
+    'hakimi-think2.webp',
     'hakimi-type.webp',
+    'hakimi-type2.webp',
     'hakimi-done.webp',
     'hakimi-tree.webp',
+    'hakimi-dyn-idle.webp',
+    'hakimi-dyn-think.webp',
+    'hakimi-dyn-type.webp',
+    'hakimi-dyn-done.webp',
+    'hakimi-dyn-tree.webp',
     'xmas-tree.webp',
     'xmas-snowman.webp'
   ];
-  const HAKIMI_POSE_ASSETS = Object.freeze({
+  const HAKIMI_STATIC_POSE_ASSETS = Object.freeze({
     idle: 'hakimi-idle.webp',
+    sleepy: 'hakimi-sleepy.webp',
     think: 'hakimi-think.webp',
+    write1: 'hakimi-think.webp',
+    write2: 'hakimi-think2.webp',
     type: 'hakimi-type.webp',
+    laptop1: 'hakimi-type.webp',
+    laptop2: 'hakimi-type2.webp',
     done: 'hakimi-done.webp'
+  });
+  const HAKIMI_DYNAMIC_POSE_ASSETS = Object.freeze({
+    idle: 'hakimi-dyn-idle.webp',
+    sleepy: 'hakimi-sleepy.webp',
+    think: 'hakimi-dyn-think.webp',
+    write1: 'hakimi-dyn-think.webp',
+    write2: 'hakimi-dyn-think.webp',
+    type: 'hakimi-dyn-type.webp',
+    laptop1: 'hakimi-dyn-type.webp',
+    laptop2: 'hakimi-dyn-type.webp',
+    done: 'hakimi-dyn-done.webp'
   });
   const HAKIMI_POSE_CLASSES = [
     'agy-xmas-pose-idle',
+    'agy-xmas-pose-sleepy',
     'agy-xmas-pose-think',
     'agy-xmas-pose-type',
     'agy-xmas-pose-done'
@@ -174,8 +199,6 @@
   // --- Runtime state ---
   let destroyed = false;
   let prefs = loadPrefs();
-  let audioCtx = null;
-  let lastChimeAt = 0;
 
   // Asset cache
   const assetCache = Object.create(null);
@@ -205,6 +228,7 @@
   let hakimiStageObserver = null;
   let hakimiImgObserver = null;
   let hakimiPillObserver = null;
+  let rootMuseModeObserver = null;
   let observedHakimiStage = null;
   let observedHakimiImg = null;
   let observedHakimiPill = null;
@@ -322,94 +346,6 @@
     return false;
   }
 
-  // --- Subtle WebAudio chimes ---
-  function isSoundEnabled() {
-    try {
-      if (window.__AGY_THEME__ && typeof window.__AGY_THEME__.getPrefs === 'function') {
-        const tp = window.__AGY_THEME__.getPrefs();
-        if (tp && tp.dialSound === false) return false;
-      }
-    } catch (_) {}
-    return true;
-  }
-
-  function getAudioContext() {
-    if (!isSoundEnabled()) return null;
-    try {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return null;
-      if (!audioCtx) audioCtx = new Ctx();
-      if (audioCtx.state === 'suspended') {
-        audioCtx.resume().catch(() => {});
-      }
-      return audioCtx;
-    } catch (_) {
-      return null;
-    }
-  }
-
-  function playTone(ctx, freq, startOffset, duration, gainPeak, type) {
-    const now = ctx.currentTime + startOffset;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = type || 'sine';
-    osc.frequency.setValueAtTime(freq, now);
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + duration + 0.02);
-  }
-
-  function playBulbChime(index) {
-    const nowMs = Date.now();
-    if (nowMs - lastChimeAt < 110) return;
-    lastChimeAt = nowMs;
-    const ctx = getAudioContext();
-    if (!ctx) return;
-    const scale = [1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0, 1760.0, 1567.98, 1318.51, 1174.66, 1046.5];
-    const freq = scale[Math.abs(index | 0) % scale.length];
-    try {
-      playTone(ctx, freq, 0, 0.4, 0.03, 'sine');
-      playTone(ctx, freq * 2, 0.008, 0.22, 0.01, 'triangle');
-    } catch (_) {}
-  }
-
-  function playJingleBell() {
-    const ctx = getAudioContext();
-    if (!ctx) return;
-    try {
-      playTone(ctx, 1318.51, 0, 0.22, 0.028, 'triangle');
-      playTone(ctx, 1975.53, 0.06, 0.28, 0.024, 'sine');
-      playTone(ctx, 2637.02, 0.11, 0.26, 0.012, 'sine');
-    } catch (_) {}
-  }
-
-  function playStarChime() {
-    const ctx = getAudioContext();
-    if (!ctx) return;
-    const notes = [1046.5, 1318.51, 1567.98, 2093.0];
-    try {
-      notes.forEach((n, i) => {
-        playTone(ctx, n, i * 0.075, 0.5, 0.028, 'sine');
-        playTone(ctx, n * 1.5, i * 0.075 + 0.01, 0.28, 0.01, 'triangle');
-      });
-    } catch (_) {}
-  }
-
-  function playNewYearChord() {
-    const ctx = getAudioContext();
-    if (!ctx) return;
-    const notes = [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.51];
-    try {
-      notes.forEach((n, i) => {
-        playTone(ctx, n, i * 0.09, 1.3, 0.034, i < 2 ? 'triangle' : 'sine');
-      });
-    } catch (_) {}
-  }
-
   // --- Asset URL & Preloading ---
   function normalizePort(raw) {
     const n = Number(raw);
@@ -468,19 +404,30 @@
       hydrateSlotImage(snowmanSlotEl, '.agy-xmas-snowman-img', '.agy-xmas-snowman-svg', name, '圣诞雪人');
     } else if (
       name === 'hakimi-idle.webp' ||
+      name === 'hakimi-sleepy.webp' ||
       name === 'hakimi-think.webp' ||
+      name === 'hakimi-think2.webp' ||
       name === 'hakimi-type.webp' ||
-      name === 'hakimi-done.webp'
+      name === 'hakimi-type2.webp' ||
+      name === 'hakimi-done.webp' ||
+      name === 'hakimi-dyn-idle.webp' ||
+      name === 'hakimi-dyn-think.webp' ||
+      name === 'hakimi-dyn-type.webp' ||
+      name === 'hakimi-dyn-done.webp'
     ) {
       syncHakimiChristmasOutfit();
-    } else if (name === 'hakimi-tree.webp') {
-      if (hakimiOnComposer && !initialHakimiWelcomeDone && prefs.enabled && prefs.composerScene && prefs.hakimiXmas) {
-        initialHakimiWelcomeDone = true;
-        window.setTimeout(() => {
-          if (!destroyed && hakimiOnComposer && !treeInteracting) {
-            triggerTreeInteraction({ source: 'welcome' });
-          }
-        }, 420);
+      syncControlCenterPreviewImage();
+    } else if (name === 'hakimi-tree.webp' || name === 'hakimi-dyn-tree.webp') {
+      const wantDynTree = isDynamicMuseMode();
+      if ((wantDynTree && name === 'hakimi-dyn-tree.webp') || (!wantDynTree && name === 'hakimi-tree.webp')) {
+        if (hakimiOnComposer && !initialHakimiWelcomeDone && prefs.enabled && prefs.composerScene && prefs.hakimiXmas) {
+          initialHakimiWelcomeDone = true;
+          window.setTimeout(() => {
+            if (!destroyed && hakimiOnComposer && !treeInteracting) {
+              triggerTreeInteraction({ source: 'welcome' });
+            }
+          }, 420);
+        }
       }
     }
   }
@@ -659,7 +606,6 @@
         bulb.classList.add('is-flared');
         window.setTimeout(() => bulb.classList.remove('is-flared'), 450);
       }
-      playBulbChime(index);
     };
 
     bulb.addEventListener('pointerenter', swingBulb);
@@ -900,7 +846,6 @@
         t.__xmasTimer = window.setTimeout(() => t.classList.remove('is-bouncing'), 620);
         const r = t.getBoundingClientRect();
         spawnBurstParticles(r.left + r.width / 2, r.top + 6, item.kind === 'gift' ? 'confetti' : 'sparkle');
-        playBulbChime(i + 2);
       });
       scatter.appendChild(t);
     }
@@ -1072,30 +1017,106 @@
     return typeof src === 'string' && src.indexOf('/outfits/christmas/') !== -1;
   }
 
-  function detectHakimiPose() {
+  function isDynamicMuseMode() {
+    const root = document.documentElement;
+    return !!(root && root.getAttribute('data-agy-muse-dynamic') === '1');
+  }
+
+  function normalizeBroadPose(poseKey) {
+    if (poseKey === 'laptop1' || poseKey === 'laptop2' || poseKey === 'type') return 'type';
+    if (poseKey === 'write1' || poseKey === 'write2' || poseKey === 'think') return 'think';
+    if (poseKey === 'done') return 'done';
+    if (poseKey === 'sleepy') return 'sleepy';
+    return 'idle';
+  }
+
+  function resolveHakimiAssetUrl(poseKey, preferDynamic) {
+    if (destroyed || !prefs.enabled || !prefs.hakimiXmas) return '';
+    const dyn = typeof preferDynamic === 'boolean' ? preferDynamic : isDynamicMuseMode();
+    const k = String(poseKey || 'idle').toLowerCase();
+    const broad = normalizeBroadPose(k);
+    const primaryName = dyn
+      ? (HAKIMI_DYNAMIC_POSE_ASSETS[k] || HAKIMI_DYNAMIC_POSE_ASSETS[broad] || 'hakimi-dyn-idle.webp')
+      : (HAKIMI_STATIC_POSE_ASSETS[k] || HAKIMI_STATIC_POSE_ASSETS[broad] || 'hakimi-idle.webp');
+    const fallbackName = HAKIMI_STATIC_POSE_ASSETS[k] || HAKIMI_STATIC_POSE_ASSETS[broad] || 'hakimi-idle.webp';
+    if (isAssetReady(primaryName)) return assetCache[primaryName].url;
+    if (isAssetReady(fallbackName)) return assetCache[fallbackName].url;
+    // Even before first preload finishes, return deterministic sidecar URL so renderer never flashes non-Christmas sprite
+    const base = getAssetBaseUrl();
+    if (!base) return '';
+    return base + '/' + primaryName + '?v=' + ASSET_VERSION;
+  }
+
+  function isTreeInteracting() {
+    return !!treeInteracting;
+  }
+
+  function getPreviewUrl(preferDynamic) {
+    return resolveHakimiAssetUrl('idle', preferDynamic);
+  }
+
+  function syncControlCenterPreviewImage() {
+    const prevImg = document.getElementById('agy-cc-muse-prev-img');
+    if (!prevImg || prevImg.style.display === 'none') return;
+    const url = getPreviewUrl(isDynamicMuseMode());
+    if (url && prevImg.src !== url) {
+      prevImg.src = url;
+    }
+  }
+
+  function detectHakimiPoseKey() {
     const img = document.getElementById('hakimi-muse-img');
     const pill = document.getElementById('hakimi-muse-pill');
     const pillVisible = !!(pill && pill.classList.contains('show'));
 
     if (!img) return 'idle';
 
+    // 0. Exact pose key written by renderer.js applyPoseFrame()
+    const exactKey = String(img.getAttribute('data-agy-pose-key') || '').trim().toLowerCase();
+    if (
+      exactKey === 'idle' ||
+      exactKey === 'sleepy' ||
+      exactKey === 'write1' ||
+      exactKey === 'write2' ||
+      exactKey === 'laptop1' ||
+      exactKey === 'laptop2' ||
+      exactKey === 'think' ||
+      exactKey === 'type' ||
+      exactKey === 'done'
+    ) {
+      lastDetectedPose = exactKey;
+      return exactKey;
+    }
+
     // 1. Inspect fresh non-Christmas src written by renderer.js applyPoseFrame()
     const rawSrc = String(img.getAttribute('src') || '');
     if (rawSrc && !isXmasAssetUrl(rawSrc)) {
       savedOriginalHakimiSrc = rawSrc;
-      if (/(?:^|\/)(?:type|muse-laptop[12]?)\.webp(?:\?|$)/i.test(rawSrc)) {
-        lastDetectedPose = 'type';
-        return 'type';
+      if (/(?:^|\/)muse-laptop2\.webp(?:\?|$)/i.test(rawSrc)) {
+        lastDetectedPose = 'laptop2';
+        return 'laptop2';
       }
-      if (/(?:^|\/)(?:think|muse-write[12]?)\.webp(?:\?|$)/i.test(rawSrc)) {
-        lastDetectedPose = 'think';
-        return 'think';
+      if (/(?:^|\/)(?:type|muse-laptop1?)\.webp(?:\?|$)/i.test(rawSrc)) {
+        lastDetectedPose = 'laptop1';
+        return 'laptop1';
+      }
+      if (/(?:^|\/)muse-write2\.webp(?:\?|$)/i.test(rawSrc)) {
+        lastDetectedPose = 'write2';
+        return 'write2';
+      }
+      if (/(?:^|\/)(?:think|muse-write1?)\.webp(?:\?|$)/i.test(rawSrc)) {
+        lastDetectedPose = 'write1';
+        return 'write1';
       }
       if (/(?:^|\/)(?:done|muse-done)\.webp(?:\?|$)/i.test(rawSrc)) {
         lastDetectedPose = 'done';
         return 'done';
       }
-      if (/(?:^|\/)(?:idle|muse-idle|sleepy|muse-sleepy)\.webp(?:\?|$)/i.test(rawSrc)) {
+      if (/(?:^|\/)(?:sleepy|muse-sleepy)\.webp(?:\?|$)/i.test(rawSrc)) {
+        lastDetectedPose = 'sleepy';
+        return 'sleepy';
+      }
+      if (/(?:^|\/)(?:idle|muse-idle)\.webp(?:\?|$)/i.test(rawSrc)) {
         lastDetectedPose = 'idle';
         return 'idle';
       }
@@ -1118,13 +1139,18 @@
     }
 
     // 4. Not idle and pill hidden -> done celebration state (or previously detected done)
-    if (hakimiWasBusy || lastDetectedPose === 'done' || lastDetectedPose === 'type' || lastDetectedPose === 'think') {
+    const prevBroad = normalizeBroadPose(lastDetectedPose);
+    if (hakimiWasBusy || prevBroad === 'done' || prevBroad === 'type' || prevBroad === 'think') {
       lastDetectedPose = 'done';
       return 'done';
     }
 
     lastDetectedPose = 'idle';
     return 'idle';
+  }
+
+  function detectHakimiPose() {
+    return normalizeBroadPose(detectHakimiPoseKey());
   }
 
   function isHakimiBusy() {
@@ -1214,7 +1240,8 @@
     if (!stage || !img) return;
 
     removeLegacyMiniBadges();
-    const pose = detectHakimiPose();
+    const poseKey = detectHakimiPoseKey();
+    const pose = normalizeBroadPose(poseKey);
     const busy = pose === 'type' || pose === 'think';
 
     if (hakimiWasBusy && !busy && prefs.enabled && prefs.composerScene) {
@@ -1222,7 +1249,7 @@
     }
     hakimiWasBusy = busy;
 
-    if (!prefs.enabled || !prefs.hakimiXmas || !hakimiOnComposer) {
+    if (!prefs.enabled || !prefs.hakimiXmas) {
       if (treeInteracting) finishTreeInteraction(true);
       restoreOriginalHakimiImage();
       return;
@@ -1234,9 +1261,10 @@
 
     if (treeInteracting) return;
 
-    const assetName = HAKIMI_POSE_ASSETS[pose] || 'hakimi-idle.webp';
-    if (isAssetReady(assetName)) {
-      const targetUrl = assetCache[assetName].url;
+    const dynMode = isDynamicMuseMode();
+    const targetUrl = resolveHakimiAssetUrl(poseKey, dynMode);
+
+    if (targetUrl) {
       if (img.src && !isXmasAssetUrl(img.src)) {
         savedOriginalHakimiSrc = img.src;
       }
@@ -1246,7 +1274,7 @@
     } else if (pose === 'idle') {
       setStageClassFlags(stage, false, false, '');
     } else {
-      // Graceful fallback while new pose WebP is still loading: keep host pose image cleanly
+      // Graceful fallback while sidecar port is unavailable: keep host pose image cleanly
       if (appliedXmasSrc && img.src === appliedXmasSrc && savedOriginalHakimiSrc && !isXmasAssetUrl(savedOriginalHakimiSrc)) {
         setHakimiImgSrcSafe(img, savedOriginalHakimiSrc);
       }
@@ -1272,6 +1300,9 @@
 
     if (!aborted) {
       syncHakimiChristmasOutfit();
+      if (typeof window.__AGY_REFRESH_MUSE__ === 'function') {
+        try { window.__AGY_REFRESH_MUSE__(); } catch (_) {}
+      }
     }
   }
 
@@ -1300,7 +1331,7 @@
       !isHakimiBusy() &&
       stage &&
       img &&
-      isAssetReady('hakimi-tree.webp');
+      (isAssetReady('hakimi-dyn-tree.webp') || isAssetReady('hakimi-tree.webp'));
 
     if (treeSlotEl) {
       setClassFlag(treeSlotEl, 'is-lit', true);
@@ -1319,7 +1350,6 @@
         }, 280);
       }
     }
-    playStarChime();
 
     window.clearTimeout(treeInteractTimer);
 
@@ -1329,7 +1359,9 @@
       if (img.src && !isXmasAssetUrl(img.src)) {
         savedOriginalHakimiSrc = img.src;
       }
-      const treePoseUrl = assetCache['hakimi-tree.webp'].url;
+      const useDynTree = isDynamicMuseMode() && isAssetReady('hakimi-dyn-tree.webp');
+      const treeAssetKey = useDynTree ? 'hakimi-dyn-tree.webp' : (isAssetReady('hakimi-tree.webp') ? 'hakimi-tree.webp' : 'hakimi-dyn-tree.webp');
+      const treePoseUrl = assetCache[treeAssetKey].url;
       setStageClassFlags(stage, true, true, '');
       if (treeSlotEl) setClassFlag(treeSlotEl, 'is-hidden-for-pose', true);
       setHakimiImgSrcSafe(img, treePoseUrl);
@@ -1337,7 +1369,7 @@
 
       treeInteractTimer = window.setTimeout(() => {
         finishTreeInteraction(false);
-      }, 2800);
+      }, useDynTree ? 3400 : 2800);
       return true;
     }
 
@@ -1385,7 +1417,7 @@
         });
         hakimiImgObserver.observe(img, {
           attributes: true,
-          attributeFilter: ['class', 'src']
+          attributeFilter: ['class', 'src', 'data-agy-pose-key']
         });
       }
     }
@@ -1427,7 +1459,8 @@
 
     if (!nowOnComposer) {
       if (treeInteracting) finishTreeInteraction(true);
-      restoreOriginalHakimiImage();
+      // Even when Hakimi is in top-circle badge or off-composer, keep her Christmas outfit active!
+      syncHakimiChristmasOutfit();
       return;
     }
 
@@ -1677,8 +1710,6 @@
       const cx = r.left + r.width / 2;
       const cy = r.top + r.height / 2;
       spawnBurstParticles(cx, cy, item.burst);
-      if (item.kind === 'bell') playJingleBell();
-      else playStarChime();
 
       showBlessingToast(cx, cy, item.blessing + ' · 已收集 ×' + sessionCatchCount);
       updateCountdownStatsText();
@@ -2122,7 +2153,6 @@
     nyCanvasEl = canvas;
     nyActive = true;
 
-    playNewYearChord();
     startNewYearFireworksCanvas(canvas);
 
     nyAutoDismissTimer = window.setTimeout(() => {
@@ -2320,6 +2350,10 @@
     }
 
     evaluateHakimiState(false);
+    if (typeof window.__AGY_REFRESH_MUSE__ === 'function') {
+      try { window.__AGY_REFRESH_MUSE__(); } catch (_) {}
+    }
+    syncControlCenterPreviewImage();
     return getPrefs();
   }
 
@@ -2356,6 +2390,10 @@
     if (hakimiPillObserver) {
       try { hakimiPillObserver.disconnect(); } catch (_) {}
       hakimiPillObserver = null;
+    }
+    if (rootMuseModeObserver) {
+      try { rootMuseModeObserver.disconnect(); } catch (_) {}
+      rootMuseModeObserver = null;
     }
 
     if (reducedMotionMql && reducedMotionListener) {
@@ -2404,11 +2442,6 @@
       root.removeAttribute('data-agy-xmas-hakimi');
     }
 
-    if (audioCtx && typeof audioCtx.close === 'function') {
-      audioCtx.close().catch(() => {});
-      audioCtx = null;
-    }
-
     window.__AGY_XMAS_LOADED__ = false;
     try { delete window.__AGY_XMAS__; } catch (_) { window.__AGY_XMAS__ = undefined; }
   }
@@ -2435,6 +2468,9 @@
     syncDomEnabledVisibility();
     syncComposerStageLayout();
     evaluateHakimiState(true);
+    if (typeof window.__AGY_REFRESH_MUSE__ === 'function') {
+      try { window.__AGY_REFRESH_MUSE__(); } catch (_) {}
+    }
     syncSnowState();
 
     // Gentle welcome prop ~5s after load so the user can test catching immediately
@@ -2444,6 +2480,20 @@
 
     // Start host-clock midnight New Year monitor
     checkMidnightRollover();
+
+    // Watch live toggle between Static & Dynamic Hakimi mode
+    if (typeof window.MutationObserver === 'function' && document.documentElement) {
+      rootMuseModeObserver = new window.MutationObserver(() => {
+        if (!destroyed) {
+          scheduleHakimiOutfitSync();
+          syncControlCenterPreviewImage();
+        }
+      });
+      rootMuseModeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-agy-muse-dynamic']
+      });
+    }
 
     // Global responsive & lifecycle listeners
     addListener(window, 'resize', () => {
@@ -2503,6 +2553,9 @@
   window.__AGY_XMAS__ = {
     getPrefs,
     setPrefs,
+    getPreviewUrl,
+    resolveHakimiAssetUrl,
+    isTreeInteracting,
     triggerTreeInteraction,
     triggerNewYearCelebration,
     openCountdown,

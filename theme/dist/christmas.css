@@ -2311,6 +2311,14 @@ html[data-agy-xmas="1"] #hakimi-muse-stage[data-xmas-pose="done"]:not(.muse-pos-
   animation: agy-xmas-hakimi-done 0.78s cubic-bezier(0.34, 1.56, 0.64, 1) forwards !important;
 }
 
+/* Dynamic Hakimi mode plays native GPU-RIFE Animated WebP -> disable redundant CSS wobble */
+html[data-agy-xmas="1"][data-agy-muse-dynamic="1"] #hakimi-muse-stage.agy-xmas-pose-think:not(.muse-pos-top):not(.agy-xmas-interacting) #hakimi-muse-img,
+html[data-agy-xmas="1"][data-agy-muse-dynamic="1"] #hakimi-muse-stage.agy-xmas-pose-type:not(.muse-pos-top):not(.agy-xmas-interacting) #hakimi-muse-img,
+html[data-agy-xmas="1"][data-agy-muse-dynamic="1"] #hakimi-muse-stage.agy-xmas-pose-done:not(.muse-pos-top):not(.agy-xmas-interacting) #hakimi-muse-img,
+html[data-agy-xmas="1"][data-agy-muse-dynamic="1"] #hakimi-muse-stage.agy-xmas-pose-sleepy:not(.muse-pos-top):not(.agy-xmas-interacting) #hakimi-muse-img {
+  animation: none !important;
+}
+
 /* ==================== 11. REDUCED MOTION COMPLIANCE ==================== */
 
 html[data-agy-xmas="1"][data-agy-motion="off"] #agy-xmas-topbar-lights *,
