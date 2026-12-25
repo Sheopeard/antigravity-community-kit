@@ -2,7 +2,7 @@
 """One-click installer for Antigravity Community UI & Plugin Kit (Windows).
 
 What it does:
-  1. Deploys prebuilt theme assets (theme.css, renderer.js, localization_dict.json)
+  1. Deploys prebuilt theme assets (theme.css, renderer.js) and cleans legacy localization_dict.json
      to ~/.gemini/antigravity/custom_theme/app/
   2. Deploys the lossless injector scripts to ~/.gemini/antigravity/custom_theme/injector/
   3. Installs gemini-pulse and theme-canvas plugins into ~/.gemini/config/plugins/
@@ -696,12 +696,11 @@ def main():
             skip_shortcuts=args.skip_shortcuts,
         )
 
-    # 1. Deploy theme/dist + localization_dict.json
+    # 1. Deploy theme/dist (built-in localization removed in favor of official localization)
     dist_dir = KIT_ROOT / "theme" / "dist"
     files_to_app = [
         (dist_dir / "theme.css", APP_DIR / "theme.css"),
         (dist_dir / "renderer.js", APP_DIR / "renderer.js"),
-        (KIT_ROOT / "theme" / "localization_dict.json", APP_DIR / "localization_dict.json"),
     ]
     for src, dst in files_to_app:
         if not src.exists():
@@ -712,6 +711,14 @@ def main():
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
             print(f"[ok] deployed {dst}")
+
+    legacy_dict = APP_DIR / "localization_dict.json"
+    if legacy_dict.exists():
+        if args.dry_run:
+            print(f"[dry-run] remove legacy {legacy_dict}")
+        else:
+            legacy_dict.unlink()
+            print(f"[ok] removed legacy {legacy_dict}")
 
     # 1b. Deploy external lazy-loaded character outfits (WebP)
     outfits_src = KIT_ROOT / "theme" / "outfits"

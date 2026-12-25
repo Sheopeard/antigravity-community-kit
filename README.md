@@ -1,10 +1,10 @@
-# Antigravity 社区主题与效率增强包（v3.5.0）
+# Antigravity 社区主题与效率增强包（v3.6.0）
 
-面向 Windows Antigravity 的六套社区主题与 Pulse 效率工具。[查看正式版更新说明](RELEASE-NOTES-3.5.0.md)
+面向 Windows Antigravity 的六套社区主题、圣诞与跨年特别套件及 Pulse 效率工具。[查看正式版更新说明](RELEASE-NOTES-3.6.0.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows](https://img.shields.io/badge/Platform-Windows-0078D4.svg)](#方式二windows-双击一键运行)
-[![Release](https://img.shields.io/badge/Release-v3.5.0-1a73e8.svg)](https://github.com/yuhaojie217/antigravity-community-kit/releases)
+[![Release](https://img.shields.io/badge/Release-v3.6.0-1a73e8.svg)](https://github.com/yuhaojie217/antigravity-community-kit/releases)
 
 > 💬 **社区交流与反馈 QQ 群**：**`1137980225`**（欢迎进群聊日常用法、提交主题反馈与脑洞建议！）
 
@@ -19,7 +19,7 @@
 把本压缩包解压到任意英文路径后，直接在 **Antigravity / Codex / Claude Code** 等助手里发送下面这句话即可：
 
 ```text
-请阅读我解压目录里的 AGENT_INSTALL.md，按里面的步骤帮我自动检查环境、安装 Antigravity Community Kit v3.5.0（默认带上 3D 桌宠；如果我不需要桌宠再跳过），并完成自检验证。
+请阅读我解压目录里的 AGENT_INSTALL.md，按里面的步骤帮我自动检查环境、安装 Antigravity Community Kit v3.6.0（默认带上 3D 桌宠；如果我不需要桌宠再跳过），并完成自检验证。
 ```
 
 > Agent 会自动读取根目录的 [AGENT_INSTALL.md](AGENT_INSTALL.md)，处理好主题注入、插件启用、桌宠开关与 `app.asar` 重注提示。
@@ -40,16 +40,27 @@
 
 ---
 
-## Antigravity Community Kit v3.5.0
+## Antigravity Community Kit v3.6.0（圣诞与跨年特别版）
 
 Windows 正式版。安装前请保存工作并完全退出 Antigravity。
+
+- **撤除内置汉化，无缝配合官方原生中文**：移除了 `localization_dict.json` 与前端增量翻译扫描，避免与 Antigravity 官方原生中文界面互相覆盖或产生文本闪烁。
+- **修复中英双语模型选择器与运行态按钮异常**：修复官方原生中文界面下分类模型选择器思考档位滑条失效的问题；剔除模型菜单中的冗余升级横幅；修复对话进行中输入框左下角模型选择按钮被误染成实心深蓝白字药丸的样式 Bug。
+- **全六主题圣诞与跨年特别套件**：
+  - **顶栏双层墨线彩灯串**：零模糊光晕，采用双层描边绕环绳体、尖头水滴彩灯、弯月白高光与 6 瓣矢量星芒，悬停触发定向微摆与轻柔铃音。
+  - **对话栏薄雪坡与扁平几何微场景**：14px 双层冷影薄雪坡稳居哈基米之下绝不遮挡小人，搭配稀疏暗墨线扁平礼盒、拐杖糖、冬青与雪花微件。
+  - **全 5 态原画风圣诞哈基米**：覆盖待机、托腮思考、敲电脑、完成欢呼与站框触发小圣诞树挂星完整动画（移除旧悬空小帽），配套克制 GPU 微动效。
+  - **100% GPU 合成层无卡顿飘雪与可抓小物件**：零主线程 Canvas rAF，对话流式输出时依然满帧丝滑；边缘随机刷出 7 种扁平暗墨圣诞小物，点击捕获触发祝福提示。
+  - **离线艺术字跨年倒计时与零点烟花祝福**：内置离线 `Damion` + `Fugaz One` 字体，编辑级海报卡片与等宽防跳秒倒计时格，支持控制中心「功能模块」一键开关。
+
+## 历史版本
+
+### v3.5.0 更新内容
 
 - 谷歌、星云和浮世绘重绘首页与会话背景。新增 Muse、GPT 龙娘、Gemini 三套角色主题。原包豪斯、Claude 和赛博朋克退出转盘，旧版用户可从顶栏重新选择。
 - 六套主题都有启动动画。在「外观与主题」可关闭或重播，输入、点击或滚动可跳过。系统开启减少动态效果时自动跳过。
 - 开场等待首屏稳定，人物分层移动，减少全屏裁切。浮世绘合并绘制浪花。拖动档位时仅跨档刷新文字。
 - 重绘档位面板、侧栏选中状态和上下文悬浮面板，恢复输入框流光，调整设置面板文字对比度。
-
-## 历史版本
 
 ### v3.3.1 热修内容
 
@@ -115,13 +126,14 @@ python uninstall.py
 ## 目录结构
 
 ```text
-antigravity-community-kit-v3.5.0/
+antigravity-community-kit-v3.6.0/
 ├── README.md                  # 本说明文档
 ├── AGENT_INSTALL.md           # 写给 AI Agent 的一键自动配置指南
 ├── AGENTS.md                  # 给本地 Agent 的代码地图（改哪儿、别乱读什么）
 ├── version.json               # 版本信息（供更新检查）
 ├── LICENSE                    # MIT 开源许可证
-├── RELEASE-NOTES-3.5.0.md # 正式版更新日志
+├── RELEASE-NOTES-3.6.0.md     # v3.6.0 圣诞与跨年特别版更新日志
+├── RELEASE-NOTES-3.5.0.md     # v3.5.0 更新日志
 ├── RELEASE-NOTES-3.3.0.md     # v3.3.0 更新日志
 ├── RELEASE-NOTES-3.2.0.md     # v3.2.0 更新日志
 ├── RELEASE-NOTES-3.1.1.md     # v3.1.1 更新日志
@@ -136,7 +148,7 @@ antigravity-community-kit-v3.5.0/
 ├── rollback_kit.py            # 一键回滚到官方原始状态（默认预览，--yes 执行）
 ├── docs/                      # 架构与踩坑文档（ARCHITECTURE_AND_PITFALLS.md）与展示图
 ├── injector/                  # app.asar 锚点注入器与启动防丢快捷方式脚本
-├── theme/                     # 预编译主题 CSS/JS、汉化词典与服饰资源
+├── theme/                     # 预编译主题 CSS/JS、圣诞与跨年套件及角色服饰资源（配合官方原生中文）
 └── plugins/
     ├── gemini-pulse/          # 512K 上下文与官方配额监控插件
     ├── theme-canvas/          # 主题切换 Skill 插件

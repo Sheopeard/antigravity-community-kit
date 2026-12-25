@@ -1,8 +1,8 @@
 {
-  "version": "3.5.0",
-  "tag": "v3.5.0",
-  "title": "v3.5.0",
+  "version": "3.6.0",
+  "tag": "v3.6.0",
+  "title": "v3.6.0 · 圣诞与跨年特别版（撤除内置汉化、中英双语模型选择器修复与全六主题节日套件）",
   "channel": "stable",
-  "zip_url": "https://github.com/yuhaojie217/antigravity-community-kit/releases/download/v3.5.0/antigravity-community-kit-v3.5.0.zip",
-  "sha256": "d8e4e5a72404200b1a9751e1a7451ae6697d3663e54a7d97263b5d13b15e8ca1"
+  "zip_url": "https://github.com/yuhaojie217/antigravity-community-kit/releases/download/v3.6.0/antigravity-community-kit-v3.6.0.zip",
+  "sha256": "e981b1fb664a4ba248381c9231a1952b8c09e67ba7718a0078f84c63dad767d0"
 }
