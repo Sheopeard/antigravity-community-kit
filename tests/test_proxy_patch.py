@@ -69,7 +69,7 @@ def main():
         asar_copy = res_copy / "app.asar"
         shutil.copy2(source_official_asar, asar_copy)
 
-        # Create directory junction to official app.asar.unpacked (read-only verification of all 377 unpacked files)
+        # Create directory junction to official app.asar.unpacked (read-only verification of all unpacked files)
         unpacked_link = res_copy / "app.asar.unpacked"
         mkj = subprocess.run(
             ["cmd", "/c", "mklink", "/J", str(unpacked_link), str(OFFICIAL_UNPACKED)],
@@ -95,7 +95,7 @@ def main():
             assert pas.verify(str(asar_copy)) == [], f"verify failed: {pas.verify(str(asar_copy))}"
             info = pas.inspect_asar(str(asar_copy))
             assert info["is_fully_patched"] is True
-            assert info["unpacked"] == 377
+            assert info["unpacked"] == pas.inspect_asar(str(source_official_asar))["unpacked"] > 0
 
             # Verify JS syntax of every patched/added JS file with node --check
             js_dir = root / "js_check"
@@ -152,7 +152,7 @@ def main():
             upgraded_sha = pas.sha256_file(str(asar_copy))
             r = run_patcher("--install-dir", str(install_copy), "--state-dir", str(state_dir), "--ensure")
             assert r.returncode == 0, r.stderr + r.stdout
-            assert "version=2.37.0+44.9.1" in r.stdout
+            assert f"version=2.37.0+{OFFICIAL_VERSION.read_text().strip()}" in r.stdout
             assert pas.inspect_asar(str(asar_copy))["is_fully_patched"] is True
             # Restore upgraded version returns exact upgraded_sha (never old 2.36.0!)
             r = run_patcher("--install-dir", str(install_copy), "--state-dir", str(state_dir), "--restore")

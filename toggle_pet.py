@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Manage the optional Hakimi Four-State 3D Desktop Pet plugin (v3.5.0)."""
+"""Manage the optional Hakimi Four-State 3D Desktop Pet plugin (v3.6.0)."""
 
 import argparse
 import json

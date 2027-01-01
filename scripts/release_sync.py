@@ -151,7 +151,7 @@ def package(treeish, fork_tag, output):
             data = contents.read(name)
             if any(marker not in data for marker in markers):
                 raise ValueError(f"Release archive failed content verification for {name}")
-        for name in ("theme/dist/theme.css", "theme/localization_dict.json"):
+        for name in ("theme/dist/theme.css", "injector/custom-theme-main.js"):
             contents.getinfo(name)
         (output / "AI-Proxy-Sync.bat").write_bytes(contents.read("AI-Proxy-Sync.bat"))
     return hashlib.sha256(archive.read_bytes()).hexdigest()

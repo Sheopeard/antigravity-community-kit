@@ -1,6 +1,6 @@
 'use strict';
 
-// Antigravity custom theme + localization + telemetry port mount module.
+// Antigravity custom theme + telemetry port mount module.
 // Injected into app.asar/dist/custom-theme-main.js by patch_asar_stable.py.
 //
 // Design notes:
@@ -473,7 +473,6 @@ exports.attach = function attach(wc) {
 
     let css = null;
     let js = null;
-    let phrases = null;
     let savedPrefs = {};
     let loadedAt = 0;
 
@@ -488,13 +487,6 @@ exports.attach = function attach(wc) {
         if (css !== null && Date.now() - loadedAt < 3000) return true;
         css = readAsset('theme.css');
         js = readAsset('renderer.js');
-        const rawDict = readAsset('localization_dict.json');
-        try {
-            phrases = rawDict ? JSON.parse(rawDict) : [];
-        } catch (error) {
-            console.error('[agy-theme] bad localization_dict.json:', error.message);
-            phrases = [];
-        }
         loadedAt = Date.now();
         return css !== null && js !== null;
     }
@@ -520,7 +512,6 @@ exports.attach = function attach(wc) {
             if (wc.isDestroyed && wc.isDestroyed()) return;
             await wc.executeJavaScript(
                 `(() => {
-                    const AGY_PHRASES = ${JSON.stringify(phrases)};
                     const AGY_TELEMETRY_PORT = ${JSON.stringify(port)};
                     const AGY_PET_BRIDGE = ${JSON.stringify(petBridge)};
                     const AGY_SAVED_PREFS = ${JSON.stringify(savedPrefs)};

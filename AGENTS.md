@@ -1,7 +1,7 @@
 # AGENTS.md · Antigravity Community Kit 代码地图（给本地 Agent）
 
 > 用途：新开对话的 Agent 先读这一份，就知道改哪儿、别乱读什么。
-> 对应版本：v3.5.0。安装 SOP 看 `AGENT_INSTALL.md`，架构/踩坑原理看 `docs/ARCHITECTURE_AND_PITFALLS.md`，用户说明看 `README.md`。本文件只做代码地图，不重复那三份。
+> 对应版本：v3.6.0。安装 SOP 看 `AGENT_INSTALL.md`，架构/踩坑原理看 `docs/ARCHITECTURE_AND_PITFALLS.md`，用户说明看 `README.md`。本文件只做代码地图，不重复那三份。
 > 铁律：**不要整读 `theme/dist/renderer.js`（2.6MB / 8923 行，含 base64 内嵌图）**。按下面行号区间 + grep 锚点定位，只读目标段。
 
 ---
@@ -30,9 +30,10 @@ install.py ──部署──► ~/.gemini/antigravity/custom_theme/
 
 | 路径 | 是什么 | 改它的时机 |
 |---|---|---|
-| `theme/dist/renderer.js` | 前端全部逻辑（见 §3 分段） | 菜单/拨盘/圆环/模型选择器/汉化引擎/Clawd/注释胶囊 |
-| `theme/dist/theme.css` | 全部皮肤样式（见 §4 分段） | 配色/背景画/组件外观 |
-| `theme/localization_dict.json` | 汉化词典，305 条 `[英文, 中文]` 数组 | 补翻译条目（引擎在 renderer Part 1） |
+| `theme/dist/renderer.js` | 前端全部逻辑（见 §3 分段，末尾内嵌 `christmas.js`） | 菜单/拨盘/圆环/模型选择器/Clawd/注释胶囊/圣诞互动引擎 |
+| `theme/dist/theme.css` | 全部皮肤样式（见 §4 分段，末尾内嵌 `christmas.css`） | 配色/背景画/组件外观/圣诞与跨年样式 |
+| `theme/dist/christmas.js` + `christmas.css` | 圣诞与跨年独立源码模块（幂等嵌入 `renderer.js` / `theme.css` 标记区块） | 节日灯串/薄雪坡/5 态圣诞哈基米/GPU 飘雪/跨年倒计时 |
+| `theme/outfits/christmas/*.webp` | 圣诞套件 7 张无白边透明 RGBA WebP（5 态哈基米 + 树 + 雪人） | 更换圣诞角色与摆件贴图 |
 | `theme/outfits/<theme>/muse-*.webp` | Muse 舞台 7 姿势图（kanagawa/bauhaus/nebula/claude 各 7 张）+ `dynamic/` 4 张动态 | 换姿势图（文件名别改） |
 | `injector/custom-theme-main.js` | 主进程注入器：dom-ready 注入、端口探测、桌宠桥、右键菜单主进程侧 | 注入失效/端口/桌宠拉起问题 |
 | `injector/patch_asar_stable.py` | app.asar 字节级补丁器（--check/--ensure/--restore 等） | 官方升级后重注、注入校验 |
@@ -53,7 +54,7 @@ install.py ──部署──► ~/.gemini/antigravity/custom_theme/
 | 行号 | 段 | 内容与关键锚点 |
 |---|---|---|
 | 1–463 | 头部：常量/偏好/更新校验/主题注册表 | `KIT_VERSION`(9行,发版必改)、`KIT_REPO`、`KIT_PREFS_DEFAULTS`(93,功能开关默认值)、`checkKitUpdate`/`compareSemver`(141–~230,12h 静默查 GitHub)、`DIAL_THEMES`(300,6 套主题 id/标签/色点)、`LEGACY_THEME_MAP`、`TITLEBAR_COLORS`(340)、`applyThemeMode`(426)、偏好落盘 `persistKitStateToDisk`/`hydrateKitStateFromDisk` |
-| 464–587 | Part 1 汉化引擎 | `REGEX_RULES`(466,正则翻译)、`translateText/translateNode/scan`；词典本体在 localization_dict.json，注入时由主进程喂入 `AGY_PHRASES` |
+| 464–587 | （已撤除内置汉化） | v3.6.0 起已撤除前端内置汉化与 `localization_dict.json`，直接配合 Antigravity 官方原生中文界面使用 |
 | 588–2614 | Part 2 内嵌样式串 | 大段模板字符串 CSS（组件样式，与 theme.css 分工：这里是 JS 注入的控件样式）。**别整读**，grep 类名定位 |
 | 2615–3464 | Part 3 Muse 舞台 | `isBusy/detectWorkActivity`(忙碌判定)、`applyPoseFrame`(姿势帧)、`say/placeSayBubble`(气泡)、`layoutMuseStage`(避让布局)、`mountMuseHakimi` |
 | 3465–4235 | Part 4 上下文圆环+Pulse 抽屉 | `ensurePulseSideDrawer`、`syncHostConversation`(会话 id 识别)、`renderCodexPopoverContent`(圆环弹层)、`connectTelemetryStream`(SSE)、`normalizeTelemetryPort` |
@@ -107,7 +108,7 @@ CSS 铁律：所有皮肤规则必须限定 `html[data-agy-theme="..."]` 作用�
 | 背景画/艺术层 | theme.css §6（edgerunners 在其专段内）；claude 粒子在 renderer.js `ensureClaudeParticles` |
 | 菜单/控制中心选项 | renderer.js Part 4.2 + `KIT_PREFS_DEFAULTS`(加开关先加默认值) |
 | 更新校验行为 | renderer.js `checkKitUpdate`/`hasKitUpdateAvailable` + `KIT_VERSION` |
-| 汉化条目 | theme/localization_dict.json 加 `[英文,中文]`；正则型去 `REGEX_RULES` |
+| 界面文案 | v3.6.0 已撤除内置汉化，直接配合官方原生中文界面 |
 | Muse 姿势/气泡/避让 | renderer.js Part 3；换图换 theme/outfits/ 同名文件 |
 | Clawd 行为/动画 | renderer.js grep `clawd`（6463–6884 区）+ theme.css 2632 起 |
 | 上下文圆环/弹层 | renderer.js Part 4；数据来自 pulse telemetry.mjs |

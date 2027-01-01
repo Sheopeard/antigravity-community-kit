@@ -1,9 +1,9 @@
 ---
 name: theme-switcher
-description: Antigravity 六套主题切换与汉化管理，支持谷歌、星云、浮世绘、Muse、GPT、Gemini 和恢复默认。
+description: Antigravity 六套主题切换与维护（配合官方原生中文），支持谷歌、星云、浮世绘、Muse、GPT、Gemini、圣诞与跨年套件开关及恢复默认。
 ---
 
-# Theme Switcher (零常驻一键主题与汉化切换)
+# Theme Switcher (零常驻一键主题切换)
 
 当用户提到需要切换、开启、修复主题，或者官方客户端升级导致主题与持久化挂载掉落时，统一通过 `patch_asar_stable.py` 完成持久化修复（支持升级后自动归档新版本基线）与在线切换，执行完即退，绝不留存后台守护进程。
 
